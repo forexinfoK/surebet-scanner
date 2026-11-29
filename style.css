@@ -55,3 +55,68 @@
 #history .history-results button.active {
   outline-color: #7dd3fc;
 }
+
+/* v1.4.5: feste, kontrastreiche Farben für ALLE Elemente der Tipp-Verlauf-/Auswertungsseite */
+#history,
+#history * {
+  color: #eef3fb !important;
+}
+#history .history-stat,
+#history .history-card,
+#history .history-list,
+#history .history-summary,
+#history .history-fields,
+#history .history-results {
+  background-color: #121e2e !important;
+  border-color: #40516a !important;
+}
+#history .history-stat,
+#history .history-card {
+  border: 1px solid #40516a !important;
+  border-radius: 12px !important;
+}
+#history .history-card .history-head,
+#history .history-card .history-meta,
+#history .history-fields label,
+#history > p,
+#history .small {
+  color: #d4deeb !important;
+}
+#history input,
+#history input[type="number"],
+#history .history-fields input {
+  background: #080f1c !important;
+  background-color: #080f1c !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #64748b !important;
+  border-radius: 8px !important;
+  caret-color: #ffffff !important;
+  opacity: 1 !important;
+  color-scheme: dark;
+}
+#history input::placeholder {
+  color: #aebed1 !important;
+  -webkit-text-fill-color: #aebed1 !important;
+  opacity: 1 !important;
+}
+#history button {
+  color: #ffffff !important;
+}
+#history .history-results button {
+  background: #263b55 !important;
+  border: 1px solid #66809f !important;
+}
+#history .history-results button.active {
+  background: #075985 !important;
+  border: 2px solid #7dd3fc !important;
+  outline: 2px solid #7dd3fc !important;
+}
+#history .history-actions button {
+  background: #075985 !important;
+  border: 1px solid #38bdf8 !important;
+}
+#history .history-actions .secondary {
+  background: #334155 !important;
+  border-color: #64748b !important;
+}
