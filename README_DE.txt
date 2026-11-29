@@ -160,3 +160,5 @@ Version 1.4.0: X1/X2-Wahrscheinlichkeitsbereich umgedreht und begrenzt: Es werde
 Version 1.4.1: X1/X2-Wahrscheinlichkeitsbereich auf 50 % bis einschließlich 75 % geändert. Maximal 5 Tipps, kein Quotenfilter. Fußball 1/2, Tennis und Risiko unverändert.\n
 
 Version 1.4.2: X1/X2-Filterreihenfolge korrigiert. Zuerst werden alle deduplizierten, noch nicht gestarteten Kandidaten im Bereich 50–75 % gefiltert, danach nach Wahrscheinlichkeit sortiert und auf maximal 5 begrenzt. Diagnose zeigt die Anzahl der Kandidaten im Bereich vor der Begrenzung.\n
+
+Version 1.4.3: Neuer Tipp-Verlauf. Tipps aus Fußball 1/2, X1/X2, Risiko und Tennis werden bei Suchläufen lokal im Browser gespeichert und nicht doppelt erfasst. Ergebnisse können manuell als gewonnen/verloren/storniert/offen markiert werden. Tatsächlich gespielte Quote und Einsatz können ergänzt werden. Übersicht mit Trefferquote und rechnerischer Bilanz bei eingetragener Quote; CSV-Export. Der Verlauf ist browser-/gerätegebunden und wird nicht automatisch zwischen Geräten synchronisiert. Bereits vor Installation gespielte Tipps werden nicht rückwirkend importiert.\n

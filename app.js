@@ -436,6 +436,50 @@ function renderFixtures(arr){
 function render(id,arr,empty){if(id==='mainList'||id==='dcList')arr=arr.slice(0,5);let el=$(id);el.className='cards'+(arr.length?'':' empty');if(!arr.length){el.textContent=empty;return}el.innerHTML=arr.map(x=>`<article class="tip"><div class="tiptop"><span class="league">${esc(x.league)}</span><span>${x.kickoff?fmt(x.kickoff)+' Uhr':'Beginn nicht angegeben'}</span></div><div class="teams">${esc(x.home)} – ${esc(x.away)}</div><div class="pickrow"><span class="pick">${esc(x.pick)}</span><span class="prob">${x.prob.toFixed(1)} %</span></div>${x.odds?`<div class="meta">Erfasste Quote: ${x.odds.toFixed(2)}</div>`:''}${x.fairOdds?`<div class="meta">Faire Modellquote (keine Buchmacherquote): ${x.fairOdds.toFixed(2)}</div>`:''}${x.modelInfo?`<div class="meta">${esc(x.modelInfo)}</div>`:''}<span class="source">${esc(x.source)}</span></article>`).join('')}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function eligible(arr){return dedupe(arr).filter(x=>isUpcoming(x.kickoff)).sort((a,b)=>b.prob-a.prob||new Date(a.kickoff)-new Date(b.kickoff)).slice(0,MAX)}
+
+const HISTORY_KEY='surebetScannerHistory_v1';
+function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')}catch(e){return []}}
+function writeHistory(items){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(items));return true}catch(e){$('status').textContent='Speichern nicht möglich: Browser-Speicher ist voll oder deaktiviert.';return false}}
+function historyId(x,category){return [category,x.kickoff||x.matchDate||'',teamKey(x.home),teamKey(x.away),x.pick].join('|')}
+function recordTips(groups){
+ let items=readHistory(),known=new Set(items.map(x=>x.id)),added=0;
+ for(const [category,arr] of Object.entries(groups)){
+  for(const x of arr){
+   const id=historyId(x,category);if(known.has(id))continue;
+   items.unshift({id,category,home:x.home||'',away:x.away||'',league:x.league||'',kickoff:x.kickoff||'',pick:x.pick||'',prob:Number(x.prob)||0,source:x.source||'',odds:Number.isFinite(Number(x.odds))&&Number(x.odds)>1?Number(x.odds):'',stake:1,result:'offen',savedAt:new Date().toISOString()});
+   known.add(id);added++;
+  }
+ }
+ if(added)writeHistory(items.slice(0,2000));renderHistory();return added;
+}
+function updateHistory(id,patch){const items=readHistory(),i=items.findIndex(x=>x.id===id);if(i<0)return;items[i]={...items[i],...patch};writeHistory(items);renderHistory()}
+function historyStats(items){
+ const settled=items.filter(x=>['gewonnen','verloren','storniert'].includes(x.result));
+ const wins=settled.filter(x=>x.result==='gewonnen').length,losses=settled.filter(x=>x.result==='verloren').length;
+ let pl=0,knownPl=0;
+ for(const x of settled){const stake=Number(x.stake)||0,odds=Number(x.odds);if(x.result==='storniert'){knownPl++;continue}if(Number.isFinite(odds)&&odds>1&&stake>0){pl+=x.result==='gewonnen'?stake*(odds-1):-stake;knownPl++}}
+ return {wins,losses,hit:wins+losses?wins/(wins+losses)*100:0,pl,knownPl};
+}
+function renderHistory(){
+ const items=readHistory(),summary=$('historySummary'),list=$('historyList');if(!$('history'))return;
+ const st=historyStats(items);$('historyCount').textContent=items.filter(x=>x.result==='offen').length;$('historyTotal').textContent=`${items.length} gespeicherte Tipps`;
+ summary.innerHTML=[['Gespeicherte Tipps',items.length],['Offen',items.filter(x=>x.result==='offen').length],['Trefferquote',st.wins+st.losses?st.hit.toFixed(1)+' %':'–'],['Bilanz mit Quote',st.knownPl?((st.pl>=0?'+':'')+st.pl.toFixed(2)+' €'):'–']].map(([k,v])=>`<div class="history-stat"><span>${k}</span><strong>${v}</strong></div>`).join('');
+ if(!items.length){list.className='history-list empty';list.textContent='Noch keine Tipps gespeichert. Starte zuerst einen Suchlauf.';return}
+ list.className='history-list';
+ list.innerHTML=items.slice(0,150).map(x=>`<article class="history-card" data-id="${esc(x.id)}"><div class="history-head"><span>${esc(x.category)} · ${esc(x.league)}</span><span>${x.kickoff?esc(fmt(x.kickoff)+' Uhr'):'Zeit unbekannt'}</span></div><div class="history-match">${esc(x.home)} – ${esc(x.away)}</div><div class="history-meta"><b>${esc(x.pick)}</b> · Prognose ${Number(x.prob).toFixed(1)} % · ${esc(x.source)}</div><div class="history-fields"><label>Tatsächlich gespielte Quote<input type="number" min="1.01" step="0.01" inputmode="decimal" data-field="odds" value="${x.odds!==''?esc(x.odds):''}" placeholder="z. B. 1,45"></label><label>Einsatz (€)<input type="number" min="0" step="0.50" inputmode="decimal" data-field="stake" value="${esc(x.stake)}"></label></div><div class="history-results"><button type="button" data-result="gewonnen" class="${x.result==='gewonnen'?'active':''}">Gewonnen</button><button type="button" data-result="verloren" class="${x.result==='verloren'?'active':''}">Verloren</button><button type="button" data-result="storniert" class="${x.result==='storniert'?'active':''}">Storniert</button><button type="button" data-result="offen" class="${x.result==='offen'?'active':''}">Offen</button></div></article>`).join('');
+}
+function exportHistory(){
+ const items=readHistory();if(!items.length){alert('Noch keine Tipps zum Export vorhanden.');return}
+ const cols=['category','kickoff','league','home','away','pick','prob','odds','stake','result','source','savedAt'];
+ const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const csv='\ufeff'+[cols.join(';'),...items.map(x=>cols.map(k=>q(x[k])).join(';'))].join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SurebetScanner_Tippverlauf.csv';a.click();URL.revokeObjectURL(url);
+}
+document.addEventListener('change',e=>{const card=e.target.closest('.history-card');if(!card||!e.target.dataset.field)return;const field=e.target.dataset.field,val=Number(e.target.value);if(field==='odds'&&(e.target.value===''||!Number.isFinite(val)||val<=1)){updateHistory(card.dataset.id,{odds:''});return}if(field==='stake'&&(!Number.isFinite(val)||val<0))return;updateHistory(card.dataset.id,{[field]:e.target.value===''?'':val})});
+document.addEventListener('click',e=>{const card=e.target.closest('.history-card');if(card&&e.target.dataset.result)updateHistory(card.dataset.id,{result:e.target.dataset.result})});
+$('exportHistory').addEventListener('click',exportHistory);
+$('clearHistory').addEventListener('click',()=>{if(confirm('Gesamten lokalen Tipp-Verlauf wirklich löschen?')){localStorage.removeItem(HISTORY_KEY);renderHistory()}});
+
 async function search(){
  let b=$('searchBtn');b.disabled=true;b.textContent='Suche läuft …';$('status').className='status';$('status').textContent='Datenquellen werden abgefragt …';
  let diag=[`Abruf: ${new Date().toLocaleString('de-AT',{timeZone:TZ})}`],main=[],dc=[],risk=[],tennis=[];
@@ -446,6 +490,8 @@ async function search(){
   try{const extraRisk=await openLigaRisk(diag);risk=dedupe([...risk,...extraRisk]).sort((a,b)=>(b.ev||0)-(a.ev||0)||Math.abs(a.prob-55)-Math.abs(b.prob-55)).slice(0,RISK_MAX)}catch(e){diag.push('OpenLigaDB Risiko-Modell nicht verfügbar: '+e.message)}
   try{dc=dedupe([...await skor(diag),...dc])}catch(e){diag.push('Skorbot Fehler: '+e.message)}
   let fm=eligible(main),dcRange=dedupe(dc).filter(x=>isUpcoming(x.kickoff)&&Number(x.prob)>=MIN_DC&&Number(x.prob)<=MAX_DC).sort((a,b)=>b.prob-a.prob||new Date(a.kickoff)-new Date(b.kickoff));let fd=dcRange.slice(0,MAX);
+  const savedNow=recordTips({'Fußball 1/2':fm,'X1/X2':fd,'Risiko':risk});
+  diag.push(`Tipp-Verlauf: ${savedNow} neue Tipps gespeichert; bereits bekannte Spiele werden nicht doppelt gezählt`);
   render('mainList',fm,'Keine passenden, noch nicht gestarteten Fußballtipps.');
   render('dcList',fd,'Keine passenden, noch nicht gestarteten X1/X2-Tipps.');
   render('riskList',risk,'Heute gibt es keine Risiko-Tipps, die alle Qualitätsfilter erfüllen. Es werden keine Tipps erzwungen.');
@@ -460,6 +506,7 @@ async function search(){
     try{publicTips=await fetchTennis(diag)}catch(e){diag.push('TIPERO Zusatzquelle nicht verfügbar: '+e.message)}
     const combined=[...own,...publicTips].sort((a,b)=>b.prob-a.prob).slice(0,5);
     tennis=combined;
+    recordTips({'Tennis':tennis});
     render('tennisList',tennis,'Keine belastbaren Tennisprognosen mit mindestens 60 % Modellwahrscheinlichkeit. Es werden keine Tipps künstlich erzeugt.');
     $('tennisCount').textContent=tennis.length;
     diag.push(`Tennis-Tipps gesamt: ${tennis.length}/5 (eigenes Modell=${own.length}, TIPERO öffentlich=${publicTips.length})`);
@@ -477,6 +524,7 @@ async function search(){
   $('diagnostics').textContent=diag.join('\n');b.disabled=false;b.textContent='Jetzt suchen';
  }
 }
+renderHistory();
 $('searchBtn').addEventListener('click',search);document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')}));
 function clock(){$('clock').textContent=new Intl.DateTimeFormat('de-AT',{timeZone:TZ,dateStyle:'short',timeStyle:'short'}).format(new Date())}clock();setInterval(clock,30000);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
