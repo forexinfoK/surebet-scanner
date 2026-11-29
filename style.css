@@ -22,3 +22,36 @@
 .history-card .history-meta{font-size:.85rem;margin:6px 0}
 .small{font-size:.8rem}
 @media(min-width:700px){.history-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* v1.4.4: bessere Lesbarkeit der Auswertungsseite im Dark-Theme */
+#history {
+  --card: #121e2e;
+  --line: #293b52;
+  --muted: #b7c5d8;
+  color: #eef3fb;
+}
+#history .history-stat,
+#history .history-card {
+  background: #121e2e;
+  border-color: #293b52;
+  color: #eef3fb;
+}
+#history .history-card .history-head,
+#history .history-fields label,
+#history .history-card .history-meta,
+#history .hint,
+#history .muted {
+  color: #b7c5d8;
+}
+#history .history-fields input {
+  background: #0b1220;
+  color: #eef3fb;
+  border: 1px solid #40516a;
+}
+#history .history-fields input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+#history .history-results button.active {
+  outline-color: #7dd3fc;
+}
