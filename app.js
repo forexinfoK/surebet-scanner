@@ -437,48 +437,178 @@ function render(id,arr,empty){if(id==='mainList'||id==='dcList')arr=arr.slice(0,
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function eligible(arr){return dedupe(arr).filter(x=>isUpcoming(x.kickoff)).sort((a,b)=>b.prob-a.prob||new Date(a.kickoff)-new Date(b.kickoff)).slice(0,MAX)}
 
-const HISTORY_KEY='surebetScannerHistory_v1';
-function readHistory(){try{return JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')}catch(e){return []}}
-function writeHistory(items){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(items));return true}catch(e){$('status').textContent='Speichern nicht möglich: Browser-Speicher ist voll oder deaktiviert.';return false}}
-function historyId(x,category){return [category,x.kickoff||x.matchDate||'',teamKey(x.home),teamKey(x.away),x.pick].join('|')}
-function recordTips(groups){
- let items=readHistory(),known=new Set(items.map(x=>x.id)),added=0;
+
+const EVAL_KEY='surebetScannerEvaluation_v1';
+const EVAL_CATEGORIES=['Fußball 1X2','X1/X2','Risiko','Tennis'];
+
+const SUPABASE_URL='https://uqtjwnvmrfbkxnixqtaf.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_W8TCA6XiSlWFH4uNHSsxVQ_40XCgRk5';
+let supabaseClient=null, cloudUser=null, cloudSyncBusy=false, cloudSyncTimer=null;
+function cloudStatus(message){const el=$('cloudState');if(el)el.textContent=message}
+function authMessage(message,isError=false){const el=$('authMessage');if(el){el.textContent=message;el.style.color=isError?'#fca5a5':''}}
+function syncMessage(message,isError=false){const el=$('syncMessage');if(el){el.textContent=message;el.style.color=isError?'#fca5a5':''}}
+function updateAuthUi(){
+ const form=$('authForm'),logged=$('authLoggedIn');
+ if(!form||!logged)return;
+ form.hidden=!!cloudUser;logged.hidden=!cloudUser;
+ cloudStatus(cloudUser?'Angemeldet · synchronisiert':'Nicht angemeldet');
+ if(cloudUser)$('authUserEmail').textContent=cloudUser.email||'Angemeldet';
+}
+function localToCloudRow(x){
+ return {id:x.id, user_id:cloudUser.id, category:x.category, home:x.home||'', away:x.away||'',
+  league:x.league||null, kickoff:x.kickoff||null, pick:x.pick||null,
+  probability:Number(x.prob)||0, result:x.result||'offen', stake:2,
+  odds:x.odds===''||x.odds==null?null:Number(x.odds),
+  saved_at:x.savedAt||new Date().toISOString(), updated_at:x.updatedAt||x.savedAt||new Date().toISOString()};
+}
+function cloudRowToLocal(r){
+ return {id:r.id,category:r.category,home:r.home||'',away:r.away||'',league:r.league||'',kickoff:r.kickoff||'',
+  pick:r.pick||'',prob:Number(r.probability)||0,result:r.result||'offen',stake:2,
+  odds:r.odds==null?'':String(r.odds),savedAt:r.saved_at||new Date().toISOString(),updatedAt:r.updated_at||r.saved_at||new Date().toISOString()};
+}
+async function pushEvaluationCloud(items){
+ if(!supabaseClient||!cloudUser||cloudSyncBusy||!items.length)return;
+ const rows=items.map(localToCloudRow);
+ const {error}=await supabaseClient.from('scanner_tips').upsert(rows,{onConflict:'id'});
+ if(error)throw error;
+}
+async function syncEvaluationCloud(){
+ if(!supabaseClient||!cloudUser||cloudSyncBusy)return;
+ cloudSyncBusy=true;cloudStatus('Synchronisiere …');syncMessage('Tipp-Verlauf wird abgeglichen …');
+ try{
+  const {data,error}=await supabaseClient.from('scanner_tips').select('*').order('saved_at',{ascending:false});
+  if(error)throw error;
+  const local=readEvaluation(),merged=new Map();
+  for(const x of local)merged.set(x.id,x);
+  for(const row of (data||[])){
+   const remote=cloudRowToLocal(row),old=merged.get(remote.id);
+   const remoteTime=new Date(remote.updatedAt||remote.savedAt).getTime()||0;
+   const localTime=old?(new Date(old.updatedAt||old.savedAt).getTime()||0):0;
+   if(!old||remoteTime>=localTime)merged.set(remote.id,remote);
+  }
+  const all=[...merged.values()].sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt)).slice(0,2000);
+  localStorage.setItem(EVAL_KEY,JSON.stringify(all));
+  const {error:upsertError}=await supabaseClient.from('scanner_tips').upsert(all.map(localToCloudRow),{onConflict:'id'});
+  if(upsertError)throw upsertError;
+  renderEvaluation();cloudStatus('Verbunden · aktuell');syncMessage(`${all.length} Tipps synchronisiert. Dieser Stand gilt auf PC und Handy.`);
+ }catch(e){
+  cloudStatus('Synchronisierung fehlgeschlagen');syncMessage('Fehler bei der Synchronisierung: '+(e.message||String(e)),true);
+ }finally{cloudSyncBusy=false}
+}
+function scheduleCloudSync(){
+ if(!cloudUser||cloudSyncBusy)return;
+ clearTimeout(cloudSyncTimer);
+ cloudSyncTimer=setTimeout(async()=>{
+  try{await pushEvaluationCloud(readEvaluation());cloudStatus('Verbunden · gespeichert');syncMessage('Änderungen in der gemeinsamen Datenbank gespeichert.')}
+  catch(e){cloudStatus('Speicherfehler');syncMessage('Speichern fehlgeschlagen: '+(e.message||String(e)),true)}
+ },350);
+}
+async function initCloudSync(){
+ if(!window.supabase?.createClient){cloudStatus('Verbindungsbibliothek nicht geladen');authMessage('Die Supabase-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.',true);return}
+ supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+ supabaseClient.auth.onAuthStateChange((_event,session)=>{
+  cloudUser=session?.user||null;updateAuthUi();
+  if(cloudUser)setTimeout(()=>syncEvaluationCloud(),0);
+ });
+ const {data,error}=await supabaseClient.auth.getSession();
+ if(error){authMessage(error.message,true);return}
+ cloudUser=data.session?.user||null;updateAuthUi();
+ if(cloudUser)await syncEvaluationCloud();
+}
+async function signIn(){
+ const email=$('authEmail').value.trim(),password=$('authPassword').value;
+ if(!email||!password){authMessage('Bitte E-Mail-Adresse und Passwort eingeben.',true);return}
+ authMessage('Anmeldung läuft …');
+ const {error}=await supabaseClient.auth.signInWithPassword({email,password});
+ if(error)authMessage(error.message,true);else authMessage('Angemeldet. Synchronisierung startet …');
+}
+async function signUp(){
+ const email=$('authEmail').value.trim(),password=$('authPassword').value;
+ if(!email||!password){authMessage('Bitte E-Mail-Adresse und Passwort eingeben.',true);return}
+ if(password.length<6){authMessage('Das Passwort muss mindestens 6 Zeichen haben.',true);return}
+ authMessage('Konto wird erstellt …');
+ const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:'https://forexinfok.github.io/surebet-scanner/'}});
+ if(error)authMessage(error.message,true);
+ else if(data.session)authMessage('Konto erstellt und angemeldet.');
+ else authMessage('Konto erstellt. Bitte bestätige deine E-Mail über den Link in deinem Postfach. Danach hier anmelden.');
+}
+
+function readEvaluation(){try{return JSON.parse(localStorage.getItem(EVAL_KEY)||'[]')}catch(e){return []}}
+function saveEvaluation(items){try{localStorage.setItem(EVAL_KEY,JSON.stringify(items.slice(0,2000)));scheduleCloudSync();return true}catch(e){$('status').textContent='Auswertung konnte nicht gespeichert werden: Browser-Speicher ist voll oder deaktiviert.';return false}}
+function evaluationId(x,category){return [category,x.kickoff||x.matchDate||'',teamKey(x.home),teamKey(x.away),x.pick].join('|')}
+function recordEvaluationTips(groups){
+ let items=readEvaluation(),known=new Set(items.map(x=>x.id)),added=0;
  for(const [category,arr] of Object.entries(groups)){
   for(const x of arr){
-   const id=historyId(x,category);if(known.has(id))continue;
-   items.unshift({id,category,home:x.home||'',away:x.away||'',league:x.league||'',kickoff:x.kickoff||'',pick:x.pick||'',prob:Number(x.prob)||0,source:x.source||'',odds:Number.isFinite(Number(x.odds))&&Number(x.odds)>1?Number(x.odds):'',stake:1,result:'offen',savedAt:new Date().toISOString()});
+   const id=evaluationId(x,category);if(known.has(id))continue;
+   items.unshift({id,category,home:x.home||'',away:x.away||'',league:x.league||'',kickoff:x.kickoff||'',pick:x.pick||'',prob:Number(x.prob)||0,stake:2,odds:'',result:'offen',savedAt:new Date().toISOString()});
    known.add(id);added++;
   }
  }
- if(added)writeHistory(items.slice(0,2000));renderHistory();return added;
+ if(added)saveEvaluation(items);
+ renderEvaluation();
+ return added;
 }
-function updateHistory(id,patch){const items=readHistory(),i=items.findIndex(x=>x.id===id);if(i<0)return;items[i]={...items[i],...patch};writeHistory(items);renderHistory()}
-function historyStats(items){
- const settled=items.filter(x=>['gewonnen','verloren','storniert'].includes(x.result));
+function setEvaluationResult(id,result){
+ const items=readEvaluation(),i=items.findIndex(x=>x.id===id);if(i<0)return;
+ items[i].result=result;items[i].stake=2;items[i].updatedAt=new Date().toISOString();saveEvaluation(items);renderEvaluation();
+}
+function setEvaluationOdds(id,value){
+ const items=readEvaluation(),i=items.findIndex(x=>x.id===id);if(i<0)return;
+ const odds=Number(value);
+ items[i].odds=value===''?'':(Number.isFinite(odds)&&odds>1?odds:'');
+ saveEvaluation(items);renderEvaluation();
+}
+function evaluationMetrics(items){
+ const settled=items.filter(x=>x.result==='gewonnen'||x.result==='verloren'||x.result==='storniert');
  const wins=settled.filter(x=>x.result==='gewonnen').length,losses=settled.filter(x=>x.result==='verloren').length;
- let pl=0,knownPl=0;
- for(const x of settled){const stake=Number(x.stake)||0,odds=Number(x.odds);if(x.result==='storniert'){knownPl++;continue}if(Number.isFinite(odds)&&odds>1&&stake>0){pl+=x.result==='gewonnen'?stake*(odds-1):-stake;knownPl++}}
- return {wins,losses,hit:wins+losses?wins/(wins+losses)*100:0,pl,knownPl};
+ let staked=0,returned=0,known=0;
+ for(const x of settled){
+  if(x.result==='storniert')continue;
+  const stake=2,odds=Number(x.odds);
+  staked+=stake;
+  if(x.result==='verloren'){known++;continue}
+  if(x.result==='gewonnen'&&Number.isFinite(odds)&&odds>1){returned+=stake*odds;known++}
+ }
+ const profit=returned-staked;
+ return {total:items.length,open:items.filter(x=>x.result==='offen').length,wins,losses,hit:wins+losses?wins/(wins+losses)*100:0,staked,returned,profit,known};
 }
-function renderHistory(){
- const items=readHistory(),summary=$('historySummary'),list=$('historyList');if(!$('history'))return;
- const st=historyStats(items);$('historyCount').textContent=items.filter(x=>x.result==='offen').length;$('historyTotal').textContent=`${items.length} gespeicherte Tipps`;
- summary.innerHTML=[['Gespeicherte Tipps',items.length],['Offen',items.filter(x=>x.result==='offen').length],['Trefferquote',st.wins+st.losses?st.hit.toFixed(1)+' %':'–'],['Bilanz mit Quote',st.knownPl?((st.pl>=0?'+':'')+st.pl.toFixed(2)+' €'):'–']].map(([k,v])=>`<div class="history-stat"><span>${k}</span><strong>${v}</strong></div>`).join('');
- if(!items.length){list.className='history-list empty';list.textContent='Noch keine Tipps gespeichert. Starte zuerst einen Suchlauf.';return}
- list.className='history-list';
- list.innerHTML=items.slice(0,150).map(x=>`<article class="history-card" data-id="${esc(x.id)}"><div class="history-head"><span>${esc(x.category)} · ${esc(x.league)}</span><span>${x.kickoff?esc(fmt(x.kickoff)+' Uhr'):'Zeit unbekannt'}</span></div><div class="history-match">${esc(x.home)} – ${esc(x.away)}</div><div class="history-meta"><b>${esc(x.pick)}</b> · Prognose ${Number(x.prob).toFixed(1)} % · ${esc(x.source)}</div><div class="history-fields"><label>Tatsächlich gespielte Quote<input type="number" min="1.01" step="0.01" inputmode="decimal" data-field="odds" value="${x.odds!==''?esc(x.odds):''}" placeholder="z. B. 1,45"></label><label>Einsatz (€)<input type="number" min="0" step="0.50" inputmode="decimal" data-field="stake" value="${esc(x.stake)}"></label></div><div class="history-results"><button type="button" data-result="gewonnen" class="${x.result==='gewonnen'?'active':''}">Gewonnen</button><button type="button" data-result="verloren" class="${x.result==='verloren'?'active':''}">Verloren</button><button type="button" data-result="storniert" class="${x.result==='storniert'?'active':''}">Storniert</button><button type="button" data-result="offen" class="${x.result==='offen'?'active':''}">Offen</button></div></article>`).join('');
+function renderEvaluation(){
+ const items=readEvaluation(),summary=$('evaluationSummary'),openList=$('evaluationOpenList'),breakdown=$('evaluationBreakdown');
+ if(!summary||!openList||!breakdown)return;
+ const m=evaluationMetrics(items);
+ const cutoff=Date.now()-7*24*60*60*1000;
+ const recent=items.filter(x=>new Date(x.savedAt).getTime()>=cutoff);
+ const recentMetrics=evaluationMetrics(recent);
+ $('evaluationOpenCount').textContent=m.open;
+ $('evaluationTotal').textContent=`${m.total} gespeicherte Tipps`;
+ summary.innerHTML=[
+  ['Gespeicherte Tipps',m.total],['Noch offen',m.open],['Gewonnen',m.wins],['Verloren',m.losses],
+  ['Trefferquote gesamt',m.wins+m.losses?m.hit.toFixed(1)+' %':'–'],
+  ['Trefferquote 7 Tage',recentMetrics.wins+recentMetrics.losses?recentMetrics.hit.toFixed(1)+' %':'–'],
+  ['Einsatz gesamt',m.staked.toFixed(2)+' €'],
+  ['Auszahlung',m.returned.toFixed(2)+' €'],
+  ['Bilanz',m.known?((m.profit>=0?'+':'')+m.profit.toFixed(2)+' €'):'–']
+ ].map(([label,value])=>`<div class="evaluation-stat"><span>${label}</span><strong>${value}</strong></div>`).join('');
+ const pending=items.filter(x=>x.result==='offen');
+ if(!pending.length){openList.className='evaluation-open-list empty';openList.textContent='Keine offenen Tipps.'}
+ else{
+  openList.className='evaluation-open-list';
+  openList.innerHTML=pending.slice(0,100).map(x=>`<article class="evaluation-item" data-eval-id="${esc(x.id)}"><div class="evaluation-item-main"><b>${esc(x.home)} – ${esc(x.away)}</b><span>${esc(x.category)} · ${esc(x.pick)} · ${Number(x.prob).toFixed(1)} %</span><small>${x.kickoff?esc(fmt(x.kickoff)+' Uhr'):'Spielzeit nicht angegeben'} · Einsatz: 2,00 €</small><label class="evaluation-odds-label">Gespielte Quote<input type="number" min="1.01" step="0.01" inputmode="decimal" data-eval-odds value="${x.odds!==''&&x.odds!=null?esc(x.odds):''}" placeholder="z. B. 1,65"></label></div><div class="evaluation-item-actions"><button type="button" data-eval-result="gewonnen">Gewonnen</button><button type="button" data-eval-result="verloren">Verloren</button><button type="button" data-eval-result="storniert" class="eval-void">Storniert</button></div></article>`).join('');
+ }
+ breakdown.innerHTML=EVAL_CATEGORIES.map(category=>{
+  const group=items.filter(x=>x.category===category),s=evaluationMetrics(group);
+  return `<div class="evaluation-row"><b>${category}</b><span>${s.wins} W · ${s.losses} V · ${s.open} offen</span><strong>${s.wins+s.losses?s.hit.toFixed(1)+' %':'–'}</strong></div>`;
+ }).join('');
 }
-function exportHistory(){
- const items=readHistory();if(!items.length){alert('Noch keine Tipps zum Export vorhanden.');return}
- const cols=['category','kickoff','league','home','away','pick','prob','odds','stake','result','source','savedAt'];
- const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const csv='\ufeff'+[cols.join(';'),...items.map(x=>cols.map(k=>q(x[k])).join(';'))].join('\r\n');
- const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SurebetScanner_Tippverlauf.csv';a.click();URL.revokeObjectURL(url);
-}
-document.addEventListener('change',e=>{const card=e.target.closest('.history-card');if(!card||!e.target.dataset.field)return;const field=e.target.dataset.field,val=Number(e.target.value);if(field==='odds'&&(e.target.value===''||!Number.isFinite(val)||val<=1)){updateHistory(card.dataset.id,{odds:''});return}if(field==='stake'&&(!Number.isFinite(val)||val<0))return;updateHistory(card.dataset.id,{[field]:e.target.value===''?'':val})});
-document.addEventListener('click',e=>{const card=e.target.closest('.history-card');if(card&&e.target.dataset.result)updateHistory(card.dataset.id,{result:e.target.dataset.result})});
-$('exportHistory').addEventListener('click',exportHistory);
-$('clearHistory').addEventListener('click',()=>{if(confirm('Gesamten lokalen Tipp-Verlauf wirklich löschen?')){localStorage.removeItem(HISTORY_KEY);renderHistory()}});
+document.addEventListener('change',e=>{
+ const item=e.target.closest('.evaluation-item');
+ if(item&&e.target.matches('[data-eval-odds]'))setEvaluationOdds(item.dataset.evalId,e.target.value);
+});
+document.addEventListener('click',e=>{
+ const item=e.target.closest('.evaluation-item');
+ if(item&&e.target.dataset.evalResult)setEvaluationResult(item.dataset.evalId,e.target.dataset.evalResult);
+});
 
 async function search(){
  let b=$('searchBtn');b.disabled=true;b.textContent='Suche läuft …';$('status').className='status';$('status').textContent='Datenquellen werden abgefragt …';
@@ -490,8 +620,6 @@ async function search(){
   try{const extraRisk=await openLigaRisk(diag);risk=dedupe([...risk,...extraRisk]).sort((a,b)=>(b.ev||0)-(a.ev||0)||Math.abs(a.prob-55)-Math.abs(b.prob-55)).slice(0,RISK_MAX)}catch(e){diag.push('OpenLigaDB Risiko-Modell nicht verfügbar: '+e.message)}
   try{dc=dedupe([...await skor(diag),...dc])}catch(e){diag.push('Skorbot Fehler: '+e.message)}
   let fm=eligible(main),dcRange=dedupe(dc).filter(x=>isUpcoming(x.kickoff)&&Number(x.prob)>=MIN_DC&&Number(x.prob)<=MAX_DC).sort((a,b)=>b.prob-a.prob||new Date(a.kickoff)-new Date(b.kickoff));let fd=dcRange.slice(0,MAX);
-  const savedNow=recordTips({'Fußball 1/2':fm,'X1/X2':fd,'Risiko':risk});
-  diag.push(`Tipp-Verlauf: ${savedNow} neue Tipps gespeichert; bereits bekannte Spiele werden nicht doppelt gezählt`);
   render('mainList',fm,'Keine passenden, noch nicht gestarteten Fußballtipps.');
   render('dcList',fd,'Keine passenden, noch nicht gestarteten X1/X2-Tipps.');
   render('riskList',risk,'Heute gibt es keine Risiko-Tipps, die alle Qualitätsfilter erfüllen. Es werden keine Tipps erzwungen.');
@@ -506,7 +634,7 @@ async function search(){
     try{publicTips=await fetchTennis(diag)}catch(e){diag.push('TIPERO Zusatzquelle nicht verfügbar: '+e.message)}
     const combined=[...own,...publicTips].sort((a,b)=>b.prob-a.prob).slice(0,5);
     tennis=combined;
-    recordTips({'Tennis':tennis});
+    recordEvaluationTips({'Fußball 1X2':fm,'X1/X2':fd,'Risiko':risk,'Tennis':tennis});
     render('tennisList',tennis,'Keine belastbaren Tennisprognosen mit mindestens 60 % Modellwahrscheinlichkeit. Es werden keine Tipps künstlich erzeugt.');
     $('tennisCount').textContent=tennis.length;
     diag.push(`Tennis-Tipps gesamt: ${tennis.length}/5 (eigenes Modell=${own.length}, TIPERO öffentlich=${publicTips.length})`);
@@ -514,6 +642,7 @@ async function search(){
   }catch(e){
     render('tennisList',[],'Eigenes Tennis-Modell derzeit nicht verfügbar. Bitte Diagnose prüfen.');
     $('tennisCount').textContent='0';
+    recordEvaluationTips({'Fußball 1X2':fm,'X1/X2':fd,'Risiko':risk});
     diag.push('Tennis-Modell Fehler: '+e.message);
     $('status').textContent=`Suchlauf abgeschlossen: ${fm.length} Fußballtipps, ${fd.length} X1/X2-Tipps, ${risk.length} Risiko-Tipps, 0 eigene Tennisprognosen und ${fixtures.length} Spielplan-Einträge.`;
   }
@@ -524,7 +653,13 @@ async function search(){
   $('diagnostics').textContent=diag.join('\n');b.disabled=false;b.textContent='Jetzt suchen';
  }
 }
-renderHistory();
+
+renderEvaluation();
+$('signInBtn')?.addEventListener('click',signIn);
+$('signUpBtn')?.addEventListener('click',signUp);
+$('signOutBtn')?.addEventListener('click',async()=>{if(supabaseClient){const {error}=await supabaseClient.auth.signOut();if(error)syncMessage(error.message,true);else{cloudUser=null;updateAuthUi();syncMessage('Abgemeldet. Die lokale Kopie bleibt auf diesem Gerät erhalten.')}}});
+$('syncNowBtn')?.addEventListener('click',syncEvaluationCloud);
+initCloudSync().catch(e=>{cloudStatus('Verbindungsfehler');authMessage(e.message||String(e),true)});
 $('searchBtn').addEventListener('click',search);document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')}));
 function clock(){$('clock').textContent=new Intl.DateTimeFormat('de-AT',{timeZone:TZ,dateStyle:'short',timeStyle:'short'}).format(new Date())}clock();setInterval(clock,30000);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

@@ -7,11 +7,26 @@
 <title>Surebet Scanner</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="brand"><span class="ball">⚽</span><div><h1>Surebet Scanner</h1><small>Mobile · v1.4.5</small></div></div><div id="clock"></div></header>
+<header><div class="brand"><span class="ball">⚽</span><div><h1>Surebet Scanner</h1><small>Mobile · v1.4.9</small></div></div><div id="clock"></div></header>
 <main>
 <section class="hero"><div><p class="eyebrow">MANUELLER SUCHLAUF</p><h2>Deine heutigen Tipps</h2><p class="muted">Nur heutige, noch nicht gestartete Spiele · Europe/Vienna</p></div><button id="searchBtn">Jetzt suchen</button></section>
 <div id="status" class="status">Bereit. Starte eine Suche, wenn du möchtest.</div>
-<nav><button class="tab active" data-tab="main">Fußball 1X2 <b id="mainCount">0</b></button><button class="tab" data-tab="dc">X1 / X2 <b id="dcCount">0</b></button><button class="tab" data-tab="risk">Risiko <b id="riskCount">0</b></button><button class="tab" data-tab="tennis">Tennis <b id="tennisCount">0</b></button><button class="tab" data-tab="history">Tipp-Verlauf <b id="historyCount">0</b></button></nav>
+<section id="cloudAuth" class="cloud-auth">
+  <div class="section-head"><h3>Gemeinsame Auswertung PC &amp; Handy</h3><span id="cloudState" class="cloud-state">Nicht angemeldet</span></div>
+  <p class="muted small">Mit derselben E-Mail-Adresse auf beiden Geräten anmelden. Tipp-Verlauf und Ergebnisse werden dann über Supabase synchronisiert.</p>
+  <div id="authForm" class="auth-form">
+    <label>E-Mail-Adresse<input id="authEmail" type="email" autocomplete="email" placeholder="deine@email.at"></label>
+    <label>Passwort<input id="authPassword" type="password" autocomplete="current-password" placeholder="Mindestens 6 Zeichen"></label>
+    <div class="auth-actions"><button id="signInBtn" type="button">Anmelden</button><button id="signUpBtn" type="button" class="secondary">Konto erstellen</button></div>
+    <p id="authMessage" class="small muted" aria-live="polite"></p>
+  </div>
+  <div id="authLoggedIn" class="auth-logged-in" hidden>
+    <span id="authUserEmail"></span>
+    <div class="auth-actions"><button id="syncNowBtn" type="button" class="secondary">Jetzt synchronisieren</button><button id="signOutBtn" type="button" class="secondary">Abmelden</button></div>
+    <p id="syncMessage" class="small muted" aria-live="polite"></p>
+  </div>
+</section>
+<nav><button class="tab active" data-tab="main">Fußball 1X2 <b id="mainCount">0</b></button><button class="tab" data-tab="dc">X1 / X2 <b id="dcCount">0</b></button><button class="tab" data-tab="risk">Risiko <b id="riskCount">0</b></button><button class="tab" data-tab="tennis">Tennis <b id="tennisCount">0</b></button><button class="tab" data-tab="evaluation">Auswertung <b id="evaluationOpenCount">0</b></button></nav>
 <section id="main" class="panel active"><div class="section-head"><h3>Fußballtipps</h3><span>max. 5 pro Suchlauf</span></div><div id="mainList" class="cards empty">Noch keine Suche durchgeführt.</div></section>
 <section id="dc" class="panel"><div class="section-head"><h3>Doppelte Chance</h3><span>50–75 % · max. 5 pro Suchlauf</span></div><p class="hint">Angezeigt werden ausschließlich Spiele mit zwischen 50 % und 75 % prognostizierter Wahrscheinlichkeit. Sortierung nach höchster Wahrscheinlichkeit zuerst.</p><div id="dcList" class="cards empty">Noch keine Suche durchgeführt.</div></section>
 <section id="risk" class="panel"><div class="section-head"><h3>Risiko-Tipps · Fußball</h3><span>max. 2 pro Tag</span></div><p class="muted">Maximal 2 Fußballtipps aus unterschiedlichen Märkten (z. B. Beide Teams treffen oder Über/Unter Tore). Mindestens 45 % Modellchance. Die faire Modellquote ist keine Live-Buchmacherquote; ein positiver EV kann ohne echte Marktquote nicht bestätigt werden.</p><div id="riskList" class="cards empty">Noch keine Suche durchgeführt.</div></section>
@@ -22,17 +37,20 @@
 <p class="muted">Spielplan-Einträge sind keine Wett-Tipps. Ohne belastbare Modellwahrscheinlichkeit wird keine Seite empfohlen.</p>
 <div id="tennisFixtures" class="cards empty">Noch keine Spielplandaten geladen.</div>
 </section>
-<section id="history" class="panel">
-<div class="section-head"><h3>Tipp-Verlauf & Auswertung</h3><span id="historyTotal">0 gespeicherte Tipps</span></div>
-<p class="muted">Tipps werden bei jedem Suchlauf automatisch lokal in diesem Browser gespeichert. Trage bei Bedarf deine tatsächlich gespielte Quote und deinen Einsatz ein. Markiere das Ergebnis nach Spielende.</p>
-<div id="historySummary" class="history-summary"></div>
-<div class="history-actions"><button id="exportHistory" type="button">CSV exportieren</button><button id="clearHistory" type="button" class="secondary">Verlauf löschen</button></div>
-<div id="historyList" class="history-list empty">Noch keine Tipps gespeichert. Starte zuerst einen Suchlauf.</div>
-<p class="muted small">Hinweis: Der Verlauf liegt nur in diesem Browser auf diesem Gerät. Browserdaten löschen oder ein anderes Gerät verwenden kann den Verlauf entfernen. Bitte regelmäßig CSV exportieren. Bereits gespielte alte Tipps werden nicht rückwirkend importiert.</p>
+
+<section id="evaluation" class="panel">
+  <div class="section-head"><h3>Tipp-Auswertung</h3><span id="evaluationTotal">0 gespeicherte Tipps</span></div>
+  <div id="evaluationSummary" class="evaluation-summary"></div>
+  <div class="section-head"><h3>Offene Tipps</h3><span>Ergebnis mit einem Klick eintragen</span></div>
+  <div id="evaluationOpenList" class="evaluation-open-list empty">Noch keine offenen Tipps. Starte zuerst einen Suchlauf.</div>
+  <div class="section-head"><h3>Ergebnisse nach Bereich</h3></div>
+  <div id="evaluationBreakdown" class="evaluation-breakdown"></div>
+  <p class="muted small">Tipps werden bei einem Suchlauf automatisch in diesem Browser gespeichert. Die Auswertung zählt nur als gewonnen oder verloren markierte Tipps; stornierte Tipps werden nicht in die Trefferquote eingerechnet. Die Daten bleiben auf diesem Gerät.</p>
 </section>
 <section class="footnote"><b>Filter Fußball 1X2:</b> mindestens 70 % · maximal 5 Tipps; nur mit aktuellem positivem Value-Signal und erfasster Quote.<br><b>Filter Fußball X1/X2:</b> 50 bis 75 % · maximal 5 Tipps; Wahrscheinlichkeitsfilter, keine bestätigte Value-/Quotenprüfung.<br><b>Risiko-Tipps Fußball:</b> maximal 2 täglich · 45 bis unter 65 % Modellwahrscheinlichkeit · zusätzlich BTTS- und Über/Unter-Tormärkte aus dem kostenlosen OpenLigaDB-Poisson-Modell. Für diese Märkte werden Modellchance und faire Modellquote angezeigt; ohne echte Buchmacherquote kein bestätigter EV.<br><b>Filter Tennis:</b> Eigenes ATP/WTA-Elo-Modell auf Basis verifizierter historischer Tour-Matchdaten 2023–2026 · mindestens 60 % Modellwahrscheinlichkeit · maximal 5 Tipps. Öffentliche TIPERO-Tipps werden ergänzend berücksichtigt. Challenger/ITF wird derzeit nicht prognostiziert, wenn keine passende historische Datenbasis vorliegt.<br><b>Hinweis:</b> Wahrscheinlichkeiten sind Modellwerte, keine Gewinnzusage. X1/X2 wird aus den 1X2-Werten abgeleitet und ist keine unabhängige Prognose; die höhere Schwelle allein bestätigt keinen positiven EV. Bei Tennisprognosen sind statistische Modellschätzungen, keine Gewinnzusage. Das Modell benötigt ausreichend historische Matches je Spieler. Matchdaten: Jeff Sackmann-Datensätze 2023–2026, CC BY-NC-SA 4.0 (nur nicht-kommerzielle Nutzung; Namensnennung und Weitergabe unter gleicher Lizenz). ATP/WTA-Haupttour-Abdeckung; Challenger/ITF derzeit nicht vollständig enthalten.</section>
 <section class="diag"><details><summary>Datenquellen & Diagnose</summary><pre id="diagnostics">Noch kein Abruf.</pre></details></section>
 </main>
 <footer>Surebet Scanner Mobile · Bitte nur verantwortungsvoll wetten.</footer>
-<script src="app.js?v=1.4.4"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js?v=1.4.9"></script>
 </body></html>

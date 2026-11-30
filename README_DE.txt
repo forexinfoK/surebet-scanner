@@ -162,3 +162,14 @@ Version 1.4.1: X1/X2-Wahrscheinlichkeitsbereich auf 50 % bis einschließlich 75 
 Version 1.4.2: X1/X2-Filterreihenfolge korrigiert. Zuerst werden alle deduplizierten, noch nicht gestarteten Kandidaten im Bereich 50–75 % gefiltert, danach nach Wahrscheinlichkeit sortiert und auf maximal 5 begrenzt. Diagnose zeigt die Anzahl der Kandidaten im Bereich vor der Begrenzung.\n
 
 Version 1.4.3: Neuer Tipp-Verlauf. Tipps aus Fußball 1/2, X1/X2, Risiko und Tennis werden bei Suchläufen lokal im Browser gespeichert und nicht doppelt erfasst. Ergebnisse können manuell als gewonnen/verloren/storniert/offen markiert werden. Tatsächlich gespielte Quote und Einsatz können ergänzt werden. Übersicht mit Trefferquote und rechnerischer Bilanz bei eingetragener Quote; CSV-Export. Der Verlauf ist browser-/gerätegebunden und wird nicht automatisch zwischen Geräten synchronisiert. Bereits vor Installation gespielte Tipps werden nicht rückwirkend importiert.\n
+
+VERSION 1.4.9 – GEMEINSAME AUSWERTUNG PC & HANDY
+- Anmeldung mit E-Mail-Adresse und Passwort über Supabase Auth.
+- Tipp-Verlauf wird nach Anmeldung in der Supabase-Tabelle scanner_tips gespeichert.
+- Auf weiteren Geräten mit derselben E-Mail-Adresse anmelden; der Verlauf wird geladen und abgeglichen.
+- Einsatz bleibt fix bei 2 Euro. Für Gewinn-Auszahlungen muss die tatsächlich gespielte Quote eingetragen werden.
+- Die bisherige lokale Auswertung wird beim ersten Login mit dem Cloud-Verlauf zusammengeführt.
+- Benötigt die Supabase Project URL und den Publishable Key, die bereits in app.js hinterlegt sind.
+- Niemals einen Supabase Secret Key oder service_role Key im Browser verwenden.
+- In Supabase SQL Editor einmalig SUPABASE_ZUSATZ.sql ausführen, falls API-Berechtigungen für authenticated fehlen.
+- Nach dem Upload auf GitHub alle Dateien ersetzen und auf PC/Handy mit Strg+F5 bzw. Browser-Neuladen aktualisieren.
