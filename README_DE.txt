@@ -181,3 +181,10 @@ VERSION 1.5.0 – ÄNDERUNGEN
 - Je Markt werden bis zu 5 Poisson-Modellkandidaten angezeigt; Ziel sind mindestens 3, sofern ausreichend kommende Spiele und Daten vorhanden sind. Es werden keine Tipps künstlich aufgefüllt.
 - OpenLigaDB liefert Spielpläne und historische Ergebnisse, aber keine Live-Buchmacherquoten. Diese Märkte sind daher Modell-/Beobachtungstipps; positiver EV und tatsächliche Spielbarkeit sind ohne echte Marktquoten nicht bestätigt.
 - Supabase-Cloud-Synchronisierung und bestehende übrige Bereiche bleiben erhalten.
+
+
+VERSION 1.5.1 – AUSWERTUNG ZURÜCKSETZEN
+- In der Auswertung gibt es die Schaltfläche „Auswertung zurücksetzen“.
+- Bei aktiver Supabase-Anmeldung werden die eigenen Cloud-Einträge gelöscht und danach der lokale Verlauf geleert.
+- Für die Löschfunktion muss einmalig in Supabase eine DELETE-RLS-Policy für den angemeldeten Benutzer eingerichtet werden. Den SQL-Befehl enthält SUPABASE_ZUSATZ.sql.
+- Ohne Cloud-Anmeldung wird nur der lokale Verlauf dieses Geräts geleert.

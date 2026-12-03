@@ -599,6 +599,28 @@ function renderEvaluation(){
   return `<div class="evaluation-row"><b>${category}</b><span>${s.wins} W · ${s.losses} V · ${s.open} offen</span><strong>${s.wins+s.losses?s.hit.toFixed(1)+' %':'–'}</strong></div>`;
  }).join('');
 }
+
+async function resetEvaluation(){
+ if(!window.confirm('Wirklich die gesamte Tipp-Auswertung löschen? Alle gespeicherten Tipps und Ergebnisse werden entfernt.'))return;
+ const btn=$('resetEvaluationBtn');if(btn){btn.disabled=true;btn.textContent='Wird zurückgesetzt …'}
+ try{
+  if(cloudUser){
+   if(!supabaseClient)throw Error('Cloud-Verbindung ist nicht verfügbar. Bitte erneut anmelden.');
+   if(cloudSyncBusy)throw Error('Bitte warte, bis die Synchronisierung abgeschlossen ist.');
+   cloudSyncBusy=true;clearTimeout(cloudSyncTimer);
+   const {error}=await supabaseClient.from('scanner_tips').delete().eq('user_id',cloudUser.id);
+   if(error)throw error;
+  }
+  localStorage.setItem(EVAL_KEY,'[]');
+  renderEvaluation();
+  if(cloudUser){cloudStatus('Verbunden · Auswertung leer');syncMessage('Alle Tipps und Ergebnisse wurden in der Cloud und auf diesem Gerät gelöscht. PC und Handy starten bei null.')}
+  else{syncMessage('Lokale Auswertung gelöscht. Für PC und Handy bitte anmelden und den Reset dort mit Cloud-Verbindung durchführen.')}
+ }catch(e){
+  syncMessage('Zurücksetzen fehlgeschlagen: '+(e.message||String(e)),true);
+  alert('Die Auswertung konnte nicht vollständig zurückgesetzt werden: '+(e.message||String(e))+'\nBitte prüfe die Supabase-Löschberechtigung.');
+ }finally{cloudSyncBusy=false;if(btn){btn.disabled=false;btn.textContent='Auswertung zurücksetzen'}}
+}
+
 document.addEventListener('change',e=>{
  const item=e.target.closest('.evaluation-item');
  if(item&&e.target.matches('[data-eval-odds]'))setEvaluationOdds(item.dataset.evalId,e.target.value);
@@ -660,6 +682,7 @@ $('signInBtn')?.addEventListener('click',signIn);
 $('signUpBtn')?.addEventListener('click',signUp);
 $('signOutBtn')?.addEventListener('click',async()=>{if(supabaseClient){const {error}=await supabaseClient.auth.signOut();if(error)syncMessage(error.message,true);else{cloudUser=null;updateAuthUi();syncMessage('Abgemeldet. Die lokale Kopie bleibt auf diesem Gerät erhalten.')}}});
 $('syncNowBtn')?.addEventListener('click',syncEvaluationCloud);
+$('resetEvaluationBtn')?.addEventListener('click',resetEvaluation);
 initCloudSync().catch(e=>{cloudStatus('Verbindungsfehler');authMessage(e.message||String(e),true)});
 $('searchBtn').addEventListener('click',search);document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')}));
 function clock(){$('clock').textContent=new Intl.DateTimeFormat('de-AT',{timeZone:TZ,dateStyle:'short',timeStyle:'short'}).format(new Date())}clock();setInterval(clock,30000);
