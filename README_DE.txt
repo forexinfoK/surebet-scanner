@@ -11,10 +11,10 @@ INSTALLATION / TEST:
 WICHTIG:
 - Die App fragt TipsAudit und Skorbot direkt aus dem Browser ab.
 - Browserzugriffe können durch CORS-Regeln der Anbieter blockiert sein. Die App zeigt dann den Fehler an. In diesem Fall braucht es einen kleinen HTTPS-Proxy/Backend, bevor die App zuverlässig nutzbar ist.
-- Über/Unter 2,5 und Beide Teams treffen-Werte werden aus 1X2-Modellwahrscheinlichkeiten abgeleitet, nicht unabhängig modelliert.
+- X1/X2-Werte werden aus 1X2-Modellwahrscheinlichkeiten abgeleitet, nicht unabhängig modelliert.
 - Verlauf der bereits gezeigten Spiele liegt lokal im Browser und wird pro österreichischem Kalendertag getrennt geführt.
 - Fußball 1X2: maximal 5 Tipps, mindestens 70 % Modellwahrscheinlichkeit und ausschließlich mit aktuellem positivem Value-Signal sowie erfasster Quote.
-- Fußball Über/Unter 2,5 und Beide Teams treffen: maximal 5 Tipps, mindestens 75 % Modellwahrscheinlichkeit; daraus abgeleitete Wahrscheinlichkeit, keine eigenständige Prognose und keine bestätigte Value-/Quotenprüfung.
+- Fußball X1/X2: maximal 5 Tipps, mindestens 75 % Modellwahrscheinlichkeit; daraus abgeleitete Wahrscheinlichkeit, keine eigenständige Prognose und keine bestätigte Value-/Quotenprüfung.
 - Keine automatische Aktualisierung.
 - Keine Gewinnzusage. Bitte verantwortungsvoll wetten.
 
@@ -33,7 +33,7 @@ VERSION 1.2.0 – TENNIS-DATENABGLEICH
 - Spielplan und TIPERO-Tippfeed sind voneinander getrennt. Dadurch bleibt der Spielplan sichtbar, auch wenn TIPERO keine öffentlichen Tipps liefert.
 - Es werden keine eigenen Gewinnwahrscheinlichkeiten aus bloßen Spielplan-Daten erfunden. Ohne belastbares Modell erscheint ein Match nur als Spielplan-Eintrag, nicht als Wett-Tipp.
 - ESPN-Abdeckung kann Challenger-/ITF-Turniere unvollständig enthalten; ein leerer ESPN-Spielplan beweist daher nicht, dass weltweit keine Tennisspiele stattfinden.
-- Fußball 1X2 und Über/Unter 2,5 und Beide Teams treffen bleiben unverändert.
+- Fußball 1X2 und X1/X2 bleiben unverändert.
 
 
 VERSION 1.2.1 – TENNIS-ABRUF KORRIGIERT
@@ -84,7 +84,7 @@ DATENABDECKUNG v1.2.5
 
 VERSION 1.2.6 – FUßBALLFILTER 1X2
 - Der Mindestfilter für Fußball 1X2 ist ausdrücklich auf 60 % festgelegt.
-- Über/Unter 2,5 und Beide Teams treffen bleibt unverändert bei mindestens 60 %.
+- X1/X2 bleibt unverändert bei mindestens 60 %.
 - Maximale Tippzahl (7 je Bereich), Datenquellen, positive EV-Prüfung soweit von der Quelle geliefert, Tagesfilter und Tennis bleiben unverändert.
 - Hinweis: Im zugrunde liegenden v1.2.5-Quellpaket war der 1X2-Filter bereits auf 60 % eingestellt. Diese Version trennt die Filterwerte ausdrücklich, damit 1X2 künftig unabhängig angepasst werden kann.
 
@@ -94,10 +94,10 @@ VERSION 1.2.8 – 1X2-VERARBEITUNG UND DIAGNOSE
 - Ein 1X2-Tipp wird nur angezeigt, wenn TipsAudit eine gültige Auswahl, mindestens 60 % faire Wahrscheinlichkeit und eine Soft-Quote oberhalb der daraus abgeleiteten fairen Quote liefert.
 - Die Diagnose zählt nun getrennt: heutige offene Spiele, gültige Wahrscheinlichkeiten, Value-Blöcke, gültige Auswahlen, Unterschreitungen der 60-%-Schwelle, fehlende Quoten und fehlenden positiven EV.
 - Es werden keine 1X2-Tipps künstlich aus der wahrscheinlichsten Auswahl erzeugt. Ohne bestätigtes Value-Signal bleibt der Bereich gegebenenfalls leer.
-- Über/Unter 2,5 und Beide Teams treffen, Tennis, Spielplan, Datenquellen und übrige Einstellungen wurden nicht geändert.
+- X1/X2, Tennis, Spielplan, Datenquellen und übrige Einstellungen wurden nicht geändert.
 
 
-Version 1.2.8: Der Fußballbereich 1X2 zeigt zusätzlich zur aktuellen Value-Auswahl auch die wahrscheinlichste 1X2-Auswahl aus den fairen TipsAudit-Wahrscheinlichkeiten, sofern sie mindestens 60 % erreicht. Diese ergänzenden Auswahlen haben nicht zwingend eine bestätigte spielbare Quote und sind ausdrücklich keine Value-Signale. Quote und Verfügbarkeit vor dem Einsatz beim Wettanbieter prüfen. Über/Unter 2,5 und Beide Teams treffen und Tennis unverändert.
+Version 1.2.8: Der Fußballbereich 1X2 zeigt zusätzlich zur aktuellen Value-Auswahl auch die wahrscheinlichste 1X2-Auswahl aus den fairen TipsAudit-Wahrscheinlichkeiten, sofern sie mindestens 60 % erreicht. Diese ergänzenden Auswahlen haben nicht zwingend eine bestätigte spielbare Quote und sind ausdrücklich keine Value-Signale. Quote und Verfügbarkeit vor dem Einsatz beim Wettanbieter prüfen. X1/X2 und Tennis unverändert.
 
 
 VERSION 1.3.0 – 1X2-SCHWELLE AUF 65 %
@@ -105,7 +105,7 @@ VERSION 1.3.0 – 1X2-SCHWELLE AUF 65 %
 - Die positive-EV-Prüfung für echte Value-Signale bleibt unverändert bestehen.
 - Wenn kein Value-Signal vorliegt, kann weiterhin die stärkste faire 1X2-Wahrscheinlichkeit als statistische Auswahl erscheinen, sofern sie mindestens 65 % erreicht. Diese Auswahl hat nicht zwingend eine bestätigte Quote und ist kein nachgewiesener Value-Tipp.
 - Maximal 7 Tipps je Suchlauf bleiben unverändert.
-- Fußball Über/Unter 2,5 und Beide Teams treffen bleibt bei mindestens 60 %; Tennis und alle übrigen Datenquellen, Filter und Funktionen bleiben unverändert.
+- Fußball X1/X2 bleibt bei mindestens 60 %; Tennis und alle übrigen Datenquellen, Filter und Funktionen bleiben unverändert.
 - Die Diagnose weist für 1X2 nun ausdrücklich die 65-%-Schwelle aus.
 
 
@@ -117,7 +117,7 @@ VERSION 1.3.1 – RISIKO-TIPPS FUßBALL
 - Positiver erwarteter Wert (EV) von mindestens 3 % erforderlich (EV = Modellwahrscheinlichkeit × Quote − 1).
 - Es werden ausschließlich Tipps mit einem aktuellen TipsAudit-Value-Signal berücksichtigt; reine Wahrscheinlichkeitsauswahlen ohne bestätigte Quote kommen nicht in den Risikobereich.
 - Auswahl der maximal zwei Tipps nach höchstem EV; keine künstliche Auffüllung.
-- Normale Fußball-1X2-, Über/Unter 2,5 und Beide Teams treffen- und Tennisfilter bleiben unverändert.
+- Normale Fußball-1X2-, X1/X2- und Tennisfilter bleiben unverändert.
 - Modellwahrscheinlichkeiten und EV sind Schätzwerte und keine Gewinnzusage.
 
 
@@ -134,7 +134,7 @@ VERSION 1.3.2 – KOSTENLOSE FUSSBALL-TORMÄRKTE IM RISIKOBEREICH
 VERSION 1.3.3 – STRENGERER FUSSBALLFILTER
 - 1X2: Mindestwahrscheinlichkeit von 65 % auf 70 % erhöht; maximal 5 Tipps.
 - 1X2-Ersatz-/Wahrscheinlichkeitsauswahlen ohne bestätigtes aktuelles Value-Signal wurden entfernt. Ein 1X2-Tipp erscheint nur noch mit gültiger Auswahl, erfasster Quote oberhalb der fairen Modellquote und positivem EV.
-- Über/Unter 2,5 und Beide Teams treffen: Mindestwahrscheinlichkeit von 60 % auf 75 % erhöht; maximal 5 Tipps. Diese Auswahl bleibt eine Ableitung aus 1X2-Wahrscheinlichkeiten und ist keine unabhängige Prognose. Ohne passende Marktquote kann kein positiver EV bestätigt werden.
+- X1/X2: Mindestwahrscheinlichkeit von 60 % auf 75 % erhöht; maximal 5 Tipps. Diese Auswahl bleibt eine Ableitung aus 1X2-Wahrscheinlichkeiten und ist keine unabhängige Prognose. Ohne passende Marktquote kann kein positiver EV bestätigt werden.
 - Doppelte Spiele werden anhand der besseren verfügbaren Prognose zusammengeführt; die Ausgabe wählt die höchsten Wahrscheinlichkeiten statt einfach die frühesten Spiele.
 - Ungültige TipsAudit-Wahrscheinlichkeitsverteilungen (Summe außerhalb 95–105 %) werden verworfen.
 - Risiko-Bereich, Tennis-Bereich und deren Filter wurden nicht geändert.
@@ -142,26 +142,26 @@ VERSION 1.3.3 – STRENGERER FUSSBALLFILTER
 
 
 Version 1.3.4 – Korrektur der sichtbaren Tippbegrenzung
-- Anzeige für Fußball 1X2 und Über/Unter 2,5 und Beide Teams treffen auf maximal 5 Tipps pro Suchlauf korrigiert.
+- Anzeige für Fußball 1X2 und X1/X2 auf maximal 5 Tipps pro Suchlauf korrigiert.
 - Interne Begrenzung bleibt MAX=5.
 - Service-Worker-Cache auf v1.4.2 erhöht, damit Browser die aktualisierten Dateien neu laden.
-\n\nVersion 1.3.5: Cache-Aktualisierung mit sofortiger Aktivierung des neuen Service Workers und Versionsparameter für app.js. Zusätzlich wird die maximale Zahl der sichtbaren Fußball- und Über/Unter 2,5 und Beide Teams treffen-Karten direkt beim Rendern auf 5 begrenzt.\n
-Version 1.3.6: Über/Unter 2,5 und Beide Teams treffen-Mindestwahrscheinlichkeit von 75 % auf 70 % angepasst. 1X2 bleibt bei 70 %. Maximale Anzeige bleibt bei 5 Tipps je Bereich.
+\n\nVersion 1.3.5: Cache-Aktualisierung mit sofortiger Aktivierung des neuen Service Workers und Versionsparameter für app.js. Zusätzlich wird die maximale Zahl der sichtbaren Fußball- und X1/X2-Karten direkt beim Rendern auf 5 begrenzt.\n
+Version 1.3.6: X1/X2-Mindestwahrscheinlichkeit von 75 % auf 70 % angepasst. 1X2 bleibt bei 70 %. Maximale Anzeige bleibt bei 5 Tipps je Bereich.
 
 
-Version 1.3.7: Über/Unter 2,5 und Beide Teams treffen werden nur noch angezeigt, wenn eine erfasste Quote vorhanden und mindestens 1,20 ist. Kandidaten ohne nachgewiesene Quote werden ausgefiltert. Mindestwahrscheinlichkeit 70 %, maximal 5 Tipps.\n
+Version 1.3.7: X1/X2 werden nur noch angezeigt, wenn eine erfasste Quote vorhanden und mindestens 1,20 ist. Kandidaten ohne nachgewiesene Quote werden ausgefiltert. Mindestwahrscheinlichkeit 70 %, maximal 5 Tipps.\n
 
-Version 1.3.8: Über/Unter 2,5 und Beide Teams treffen ohne Quotenfilter. Mindestwahrscheinlichkeit 70 %, maximal 5 Tipps. Die Auswahl basiert ausschließlich auf den Modellwahrscheinlichkeiten; sie ist keine Value- oder Quotenprüfung. Fußball 1/2, Tennis und Risiko unverändert.\n
+Version 1.3.8: X1/X2 ohne Quotenfilter. Mindestwahrscheinlichkeit 70 %, maximal 5 Tipps. Die Auswahl basiert ausschließlich auf den Modellwahrscheinlichkeiten; sie ist keine Value- oder Quotenprüfung. Fußball 1/2, Tennis und Risiko unverändert.\n
 
 Version 1.3.9: Sichtbarer Hinweis im Bereich Doppelte Chance: Es werden nur Spiele ab 70 % Modellwahrscheinlichkeit angezeigt, maximal 5, sortiert nach höchster Wahrscheinlichkeit. Fußnote ebenfalls auf 70 % korrigiert. Keine Änderung an der Berechnung.\n
 
-Version 1.4.0: Über/Unter 2,5 und Beide Teams treffen-Wahrscheinlichkeitsbereich umgedreht und begrenzt: Es werden nur Spiele von 60 % bis einschließlich 74 % angezeigt. Ab 75 % werden Spiele ausgeschlossen. Kein Quotenfilter, maximal 5 Tipps. Fußball 1/2, Tennis und Risiko unverändert.\n
+Version 1.4.0: X1/X2-Wahrscheinlichkeitsbereich umgedreht und begrenzt: Es werden nur Spiele von 60 % bis einschließlich 74 % angezeigt. Ab 75 % werden Spiele ausgeschlossen. Kein Quotenfilter, maximal 5 Tipps. Fußball 1/2, Tennis und Risiko unverändert.\n
 
-Version 1.4.1: Über/Unter 2,5 und Beide Teams treffen-Wahrscheinlichkeitsbereich auf 50 % bis einschließlich 75 % geändert. Maximal 5 Tipps, kein Quotenfilter. Fußball 1/2, Tennis und Risiko unverändert.\n
+Version 1.4.1: X1/X2-Wahrscheinlichkeitsbereich auf 50 % bis einschließlich 75 % geändert. Maximal 5 Tipps, kein Quotenfilter. Fußball 1/2, Tennis und Risiko unverändert.\n
 
-Version 1.4.2: Über/Unter 2,5 und Beide Teams treffen-Filterreihenfolge korrigiert. Zuerst werden alle deduplizierten, noch nicht gestarteten Kandidaten im Bereich 50–75 % gefiltert, danach nach Wahrscheinlichkeit sortiert und auf maximal 5 begrenzt. Diagnose zeigt die Anzahl der Kandidaten im Bereich vor der Begrenzung.\n
+Version 1.4.2: X1/X2-Filterreihenfolge korrigiert. Zuerst werden alle deduplizierten, noch nicht gestarteten Kandidaten im Bereich 50–75 % gefiltert, danach nach Wahrscheinlichkeit sortiert und auf maximal 5 begrenzt. Diagnose zeigt die Anzahl der Kandidaten im Bereich vor der Begrenzung.\n
 
-Version 1.4.3: Neuer Tipp-Verlauf. Tipps aus Fußball 1/2, Über/Unter 2,5 und Beide Teams treffen, Risiko und Tennis werden bei Suchläufen lokal im Browser gespeichert und nicht doppelt erfasst. Ergebnisse können manuell als gewonnen/verloren/storniert/offen markiert werden. Tatsächlich gespielte Quote und Einsatz können ergänzt werden. Übersicht mit Trefferquote und rechnerischer Bilanz bei eingetragener Quote; CSV-Export. Der Verlauf ist browser-/gerätegebunden und wird nicht automatisch zwischen Geräten synchronisiert. Bereits vor Installation gespielte Tipps werden nicht rückwirkend importiert.\n
+Version 1.4.3: Neuer Tipp-Verlauf. Tipps aus Fußball 1/2, X1/X2, Risiko und Tennis werden bei Suchläufen lokal im Browser gespeichert und nicht doppelt erfasst. Ergebnisse können manuell als gewonnen/verloren/storniert/offen markiert werden. Tatsächlich gespielte Quote und Einsatz können ergänzt werden. Übersicht mit Trefferquote und rechnerischer Bilanz bei eingetragener Quote; CSV-Export. Der Verlauf ist browser-/gerätegebunden und wird nicht automatisch zwischen Geräten synchronisiert. Bereits vor Installation gespielte Tipps werden nicht rückwirkend importiert.\n
 
 VERSION 1.4.9 – GEMEINSAME AUSWERTUNG PC & HANDY
 - Anmeldung mit E-Mail-Adresse und Passwort über Supabase Auth.
@@ -175,16 +175,4 @@ VERSION 1.4.9 – GEMEINSAME AUSWERTUNG PC & HANDY
 - Nach dem Upload auf GitHub alle Dateien ersetzen und auf PC/Handy mit Strg+F5 bzw. Browser-Neuladen aktualisieren.
 
 
-VERSION 1.5.0 – ÄNDERUNGEN
-- X1/X2 wurde aus der Oberfläche und der neuen Tipp-Erfassung entfernt.
-- Neue getrennte Bereiche: Über/Unter 2,5 Tore sowie Beide Teams treffen (Ja/Nein).
-- Je Markt werden bis zu 5 Poisson-Modellkandidaten angezeigt; Ziel sind mindestens 3, sofern ausreichend kommende Spiele und Daten vorhanden sind. Es werden keine Tipps künstlich aufgefüllt.
-- OpenLigaDB liefert Spielpläne und historische Ergebnisse, aber keine Live-Buchmacherquoten. Diese Märkte sind daher Modell-/Beobachtungstipps; positiver EV und tatsächliche Spielbarkeit sind ohne echte Marktquoten nicht bestätigt.
-- Supabase-Cloud-Synchronisierung und bestehende übrige Bereiche bleiben erhalten.
-
-
-VERSION 1.5.1 – AUSWERTUNG ZURÜCKSETZEN
-- In der Auswertung gibt es die Schaltfläche „Auswertung zurücksetzen“.
-- Bei aktiver Supabase-Anmeldung werden die eigenen Cloud-Einträge gelöscht und danach der lokale Verlauf geleert.
-- Für die Löschfunktion muss einmalig in Supabase eine DELETE-RLS-Policy für den angemeldeten Benutzer eingerichtet werden. Den SQL-Befehl enthält SUPABASE_ZUSATZ.sql.
-- Ohne Cloud-Anmeldung wird nur der lokale Verlauf dieses Geräts geleert.
+NEU IN v1.5.0: Automatischer Suchlauf direkt in der Webseite. Über „Automatik einschalten“ startet sofort eine Suche und danach jeweils 10 Minuten nach Abschluss der vorherigen Suche. Die Seite muss geöffnet bleiben. Browser/Handy können Timer im Hintergrund drosseln oder pausieren; am zuverlässigsten läuft es bei geöffnetem Tab am PC. Automatik wird nach Neuladen der Seite aus Sicherheitsgründen wieder ausgeschaltet.

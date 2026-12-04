@@ -43,3 +43,7 @@
 @media(max-width:620px){.auth-form{grid-template-columns:1fr}.cloud-auth{padding:13px}}
 
 [hidden]{display:none!important}
+
+/* Automatischer Suchlauf */
+.hero-actions{display:flex;flex-direction:column;gap:8px;min-width:170px}.hero-actions button{width:100%}.hero-actions .secondary{background:#26384f;color:#e5edf7;border:1px solid #49617e;border-radius:12px;padding:11px 13px;font-weight:750}.hero-actions .secondary.active{background:#14532d;border-color:#22c55e;color:#dcfce7}#autoSearchInfo{color:#aab8c9;font-size:11px;text-align:center}.status.auto{border:1px solid #28734a}
+@media(max-width:430px){.hero-actions{width:100%}}
