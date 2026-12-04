@@ -88,7 +88,7 @@ function teamStats(matches){
  for(const m of matches){const score=fullTimeScore(m);if(!score)continue;const h=m.team1?.teamName,a=m.team2?.teamName;if(!h||!a)continue;const hs=get(h),as=get(a);hs.gf+=score[0];hs.ga+=score[1];hs.g++;as.gf+=score[1];as.ga+=score[0];as.g++;homeGoals+=score[0];awayGoals+=score[1];finished++;}
  return {stats,homeAvg:finished?homeGoals/finished:1.35,awayAvg:finished?awayGoals/finished:1.15,finished};
 }
-async function openLigaRisk(diag){
+async function openLigaMarkets(diag){
  const season=new Date().getFullYear();
  const res=await fetch(`${OPENLIGA}/getavailableleagues/${season}`,{headers:{Accept:'application/json'}});
  if(!res.ok)throw Error(`OpenLigaDB Ligen HTTP ${res.status}`);
@@ -119,11 +119,9 @@ async function openLigaRisk(diag){
    }
   }catch(e){diag.push(`OpenLigaDB ${league.leagueName||league.leagueShortcut}: ${e.message}`)}
  }
- const sorted=out.sort((a,b)=>Math.abs(a.prob-55)-Math.abs(b.prob-55));
- // Pro Spiel nur den stärksten Markt übernehmen; insgesamt maximal zwei.
- const chosen=[];for(const x of sorted){if(chosen.some(y=>key(y)===key(x)))continue;chosen.push(x);if(chosen.length>=RISK_MAX)break;}
- diag.push(`OpenLigaDB Tormärkte: ${out.length} Kandidaten; ausgewählt=${chosen.length}; nur Ligen mit ausreichender Historie`);
- return chosen;
+ const unique=dedupe(out).filter(x=>isUpcoming(x.kickoff));
+ diag.push(`OpenLigaDB Tormärkte: ${unique.length} Modellkandidaten aus Ligen mit ausreichender Historie; keine Livequoten verfügbar`);
+ return unique;
 }
 async function skor(diag){let r=await fetch(SKOR,{headers:{Accept:'application/json'}});if(!r.ok)throw Error('Skorbot HTTP '+r.status);let p=await r.json(),a=p.matches||p||[],out=[];diag.push(`Skorbot: ${a.length} Rohspiele`);for(let m of a){if(!['scheduled','pending','not_started'].includes(String(m.status||'').toLowerCase()))continue;let k=m.kickoff||m.kickoff_utc||m.start_time;if(!isUpcoming(k))continue;let q=m.probabilities||m.prediction||{},p1=Number(q.home),px=Number(q.draw),p2=Number(q.away),sum=p1+px+p2;if(!(p1>=0&&px>=0&&p2>=0&&sum>0))continue;for(let [s,label,pb] of [['1X','Heim oder Unentschieden',(p1+px)/sum],['X2','Unentschieden oder Auswärts',(px+p2)/sum]])if(pb>=MIN_DC/100)out.push({home:m.home||m.home_team,away:m.away||m.away_team,league:m.competition||m.league||'Unbekannte Liga',kickoff:k,pick:s+' · '+label,prob:pb*100,source:'Skorbot'})}diag.push(`Skorbot: ${out.length} X1/X2-Kandidaten`);return out}
 function dedupe(arr){const best=new Map();for(const x of arr){const k=key(x),old=best.get(k);if(!old||(Number(x.ev)||0)>(Number(old.ev)||0)||((Number(x.ev)||0)===(Number(old.ev)||0)&&x.prob>old.prob))best.set(k,x)}return [...best.values()].sort((a,b)=>(Number(b.ev)||0)-(Number(a.ev)||0)||b.prob-a.prob||new Date(a.kickoff)-new Date(b.kickoff))}
@@ -439,7 +437,7 @@ function eligible(arr){return dedupe(arr).filter(x=>isUpcoming(x.kickoff)).sort(
 
 
 const EVAL_KEY='surebetScannerEvaluation_v1';
-const EVAL_CATEGORIES=['Fußball 1X2','X1/X2','Risiko','Tennis'];
+const EVAL_CATEGORIES=['Fußball 1X2','Über/Unter 2,5 Tore','Beide Teams treffen','Risiko','Tennis'];
 
 const SUPABASE_URL='https://uqtjwnvmrfbkxnixqtaf.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_W8TCA6XiSlWFH4uNHSsxVQ_40XCgRk5';
@@ -601,6 +599,28 @@ function renderEvaluation(){
   return `<div class="evaluation-row"><b>${category}</b><span>${s.wins} W · ${s.losses} V · ${s.open} offen</span><strong>${s.wins+s.losses?s.hit.toFixed(1)+' %':'–'}</strong></div>`;
  }).join('');
 }
+
+async function resetEvaluation(){
+ if(!window.confirm('Wirklich die gesamte Tipp-Auswertung löschen? Alle gespeicherten Tipps und Ergebnisse werden entfernt.'))return;
+ const btn=$('resetEvaluationBtn');if(btn){btn.disabled=true;btn.textContent='Wird zurückgesetzt …'}
+ try{
+  if(cloudUser){
+   if(!supabaseClient)throw Error('Cloud-Verbindung ist nicht verfügbar. Bitte erneut anmelden.');
+   if(cloudSyncBusy)throw Error('Bitte warte, bis die Synchronisierung abgeschlossen ist.');
+   cloudSyncBusy=true;clearTimeout(cloudSyncTimer);
+   const {error}=await supabaseClient.from('scanner_tips').delete().eq('user_id',cloudUser.id);
+   if(error)throw error;
+  }
+  localStorage.setItem(EVAL_KEY,'[]');
+  renderEvaluation();
+  if(cloudUser){cloudStatus('Verbunden · Auswertung leer');syncMessage('Alle Tipps und Ergebnisse wurden in der Cloud und auf diesem Gerät gelöscht. PC und Handy starten bei null.')}
+  else{syncMessage('Lokale Auswertung gelöscht. Für PC und Handy bitte anmelden und den Reset dort mit Cloud-Verbindung durchführen.')}
+ }catch(e){
+  syncMessage('Zurücksetzen fehlgeschlagen: '+(e.message||String(e)),true);
+  alert('Die Auswertung konnte nicht vollständig zurückgesetzt werden: '+(e.message||String(e))+'\nBitte prüfe die Supabase-Löschberechtigung.');
+ }finally{cloudSyncBusy=false;if(btn){btn.disabled=false;btn.textContent='Auswertung zurücksetzen'}}
+}
+
 document.addEventListener('change',e=>{
  const item=e.target.closest('.evaluation-item');
  if(item&&e.target.matches('[data-eval-odds]'))setEvaluationOdds(item.dataset.evalId,e.target.value);
@@ -610,51 +630,32 @@ document.addEventListener('click',e=>{
  if(item&&e.target.dataset.evalResult)setEvaluationResult(item.dataset.evalId,e.target.dataset.evalResult);
 });
 
-let autoSearchEnabled=false, autoSearchTimer=null, searchRunning=false;
+let searchRunning=false;
+let autoSearchTimer=null;
+let autoSearchEnabled=false;
 const AUTO_SEARCH_INTERVAL=10*60*1000;
-function updateAutoSearchUi(){
- const b=$('autoSearchBtn'),info=$('autoSearchInfo');
- if(!b||!info)return;
- b.textContent=autoSearchEnabled?'Automatik ausschalten':'Automatik einschalten';
- b.classList.toggle('active',autoSearchEnabled);
- b.setAttribute('aria-pressed',String(autoSearchEnabled));
- info.textContent=autoSearchEnabled?'Aktiv · nächste Suche 10 Minuten nach Abschluss des letzten Suchlaufs.':'Automatik ist ausgeschaltet.';
-}
-function scheduleAutoSearch(){
- if(autoSearchTimer){clearTimeout(autoSearchTimer);autoSearchTimer=null;}
- if(!autoSearchEnabled)return;
- autoSearchTimer=setTimeout(()=>{autoSearchTimer=null;if(autoSearchEnabled)search();},AUTO_SEARCH_INTERVAL);
-}
-function toggleAutoSearch(){
- autoSearchEnabled=!autoSearchEnabled;
- if(autoSearchTimer){clearTimeout(autoSearchTimer);autoSearchTimer=null;}
- updateAutoSearchUi();
- if(autoSearchEnabled){
-  $('status').className='status auto';
-  $('status').textContent='Automatischer Suchlauf aktiviert. Die erste Suche startet jetzt; danach alle 10 Minuten.';
-  if(!searchRunning)search();
- }else{
-  $('status').className='status';
-  $('status').textContent='Automatischer Suchlauf ausgeschaltet. Manuelle Suche ist weiterhin möglich.';
- }
-}
 
 async function search(){
+ if(searchRunning) return;
+ searchRunning=true;
  let b=$('searchBtn');b.disabled=true;b.textContent='Suche läuft …';$('status').className='status';$('status').textContent='Datenquellen werden abgefragt …';
- let diag=[`Abruf: ${new Date().toLocaleString('de-AT',{timeZone:TZ})}`],main=[],dc=[],risk=[],tennis=[];
+ let diag=[`Abruf: ${new Date().toLocaleString('de-AT',{timeZone:TZ})}`],main=[],risk=[],tennis=[],goals=[];
  try{
   let r=await fetch(API,{headers:{Accept:'application/json'}});
   if(!r.ok)throw Error('TipsAudit HTTP '+r.status);
-  let p=await r.json(),n=norm(p,diag);main=n.main;dc=n.dc;risk=n.risk;
-  try{const extraRisk=await openLigaRisk(diag);risk=dedupe([...risk,...extraRisk]).sort((a,b)=>(b.ev||0)-(a.ev||0)||Math.abs(a.prob-55)-Math.abs(b.prob-55)).slice(0,RISK_MAX)}catch(e){diag.push('OpenLigaDB Risiko-Modell nicht verfügbar: '+e.message)}
-  try{dc=dedupe([...await skor(diag),...dc])}catch(e){diag.push('Skorbot Fehler: '+e.message)}
-  let fm=eligible(main),dcRange=dedupe(dc).filter(x=>isUpcoming(x.kickoff)&&Number(x.prob)>=MIN_DC&&Number(x.prob)<=MAX_DC).sort((a,b)=>b.prob-a.prob||new Date(a.kickoff)-new Date(b.kickoff));let fd=dcRange.slice(0,MAX);
+  let p=await r.json(),n=norm(p,diag);main=n.main;risk=n.risk;
+  try{goals=await openLigaMarkets(diag);const riskGoals=goals.filter(x=>x.prob>=RISK_MIN_PROB&&x.prob<RISK_MAX_PROB).sort((a,b)=>Math.abs(a.prob-55)-Math.abs(b.prob-55));const chosen=[];for(const x of riskGoals){if(chosen.some(y=>key(y)===key(x)))continue;chosen.push(x);if(chosen.length>=RISK_MAX)break;}risk=dedupe([...risk,...chosen]).sort((a,b)=>(b.ev||0)-(a.ev||0)||Math.abs(a.prob-55)-Math.abs(b.prob-55)).slice(0,RISK_MAX)}catch(e){diag.push('OpenLigaDB Tormodell nicht verfügbar: '+e.message)}
+  const fm=eligible(main);
+  const overUnder=goals.filter(x=>/^(Über|Unter) 2,5 Tore$/.test(x.pick)&&x.prob>=50&&x.prob<=80).sort((a,b)=>b.prob-a.prob).slice(0,5);
+  const btts=goals.filter(x=>/^Beide Teams treffen – (Ja|Nein)$/.test(x.pick)&&x.prob>=50&&x.prob<=80).sort((a,b)=>b.prob-a.prob).slice(0,5);
   render('mainList',fm,'Keine passenden, noch nicht gestarteten Fußballtipps.');
-  render('dcList',fd,'Keine passenden, noch nicht gestarteten X1/X2-Tipps.');
+  render('overUnderList',overUnder,'Keine ausreichend belastbaren Über/Unter-2,5-Modellschätzungen für kommende Spiele.');
+  render('bttsList',btts,'Keine ausreichend belastbaren BTTS-Modellschätzungen für kommende Spiele.');
   render('riskList',risk,'Heute gibt es keine Risiko-Tipps, die alle Qualitätsfilter erfüllen. Es werden keine Tipps erzwungen.');
-  $('mainCount').textContent=fm.length;$('dcCount').textContent=fd.length;$('riskCount').textContent=risk.length;
-  diag.push(`X1/X2: ${dcRange.length} Spiele im Bereich ${MIN_DC}–${MAX_DC} %, davon ${fd.length} angezeigt`);
-   diag.push(`Aktuelle Tipps: 1X2 ${fm.length}/${MAX} (nur Value, ≥${MIN_MAIN} %); X1/X2 ${fd.length}/${MAX} (${MIN_DC}–${MAX_DC} %, ohne Quotenfilter); Risiko ${risk.length}/${RISK_MAX}`);
+  $('mainCount').textContent=fm.length;$('overUnderCount').textContent=overUnder.length;$('bttsCount').textContent=btts.length;$('riskCount').textContent=risk.length;
+  diag.push(`Über/Unter 2,5: ${overUnder.length}/5 angezeigt (Modellbereich 50–80 %; Tagesziel 3, keine erzwungene Auffüllung)`);
+  diag.push(`Beide Teams treffen: ${btts.length}/5 angezeigt (Modellbereich 50–80 %; Tagesziel 3, keine erzwungene Auffüllung)`);
+  diag.push(`Aktuelle Tipps: 1X2 ${fm.length}/${MAX}; Über/Unter ${overUnder.length}/5; BTTS ${btts.length}/5; Risiko ${risk.length}/${RISK_MAX}`);
   let fixtures=[];
   try{fixtures=await fetchTennisFixtures(diag);renderFixtures(fixtures)}catch(e){renderFixtures([]);diag.push('ESPN Spielplan Fehler: '+e.message)}
   try{
@@ -663,17 +664,17 @@ async function search(){
     try{publicTips=await fetchTennis(diag)}catch(e){diag.push('TIPERO Zusatzquelle nicht verfügbar: '+e.message)}
     const combined=[...own,...publicTips].sort((a,b)=>b.prob-a.prob).slice(0,5);
     tennis=combined;
-    recordEvaluationTips({'Fußball 1X2':fm,'X1/X2':fd,'Risiko':risk,'Tennis':tennis});
+    recordEvaluationTips({'Fußball 1X2':fm,'Über/Unter 2,5 Tore':overUnder,'Beide Teams treffen':btts,'Risiko':risk,'Tennis':tennis});
     render('tennisList',tennis,'Keine belastbaren Tennisprognosen mit mindestens 60 % Modellwahrscheinlichkeit. Es werden keine Tipps künstlich erzeugt.');
     $('tennisCount').textContent=tennis.length;
     diag.push(`Tennis-Tipps gesamt: ${tennis.length}/5 (eigenes Modell=${own.length}, TIPERO öffentlich=${publicTips.length})`);
-    $('status').textContent=`Suchlauf abgeschlossen: ${fm.length} Fußballtipps, ${fd.length} X1/X2-Tipps, ${risk.length} Risiko-Tipps, ${tennis.length} Tennistipps und ${fixtures.length} Spielplan-Einträge.`;
+    $('status').textContent=`Suchlauf abgeschlossen: ${fm.length} 1X2-Tipps, ${overUnder.length} Über/Unter-Tipps, ${btts.length} BTTS-Tipps, ${risk.length} Risiko-Tipps, ${tennis.length} Tennistipps und ${fixtures.length} Spielplan-Einträge.`;
   }catch(e){
     render('tennisList',[],'Eigenes Tennis-Modell derzeit nicht verfügbar. Bitte Diagnose prüfen.');
     $('tennisCount').textContent='0';
-    recordEvaluationTips({'Fußball 1X2':fm,'X1/X2':fd,'Risiko':risk});
+    recordEvaluationTips({'Fußball 1X2':fm,'Über/Unter 2,5 Tore':overUnder,'Beide Teams treffen':btts,'Risiko':risk});
     diag.push('Tennis-Modell Fehler: '+e.message);
-    $('status').textContent=`Suchlauf abgeschlossen: ${fm.length} Fußballtipps, ${fd.length} X1/X2-Tipps, ${risk.length} Risiko-Tipps, 0 eigene Tennisprognosen und ${fixtures.length} Spielplan-Einträge.`;
+    $('status').textContent=`Suchlauf abgeschlossen: ${fm.length} 1X2-Tipps, ${overUnder.length} Über/Unter-Tipps, ${btts.length} BTTS-Tipps, ${risk.length} Risiko-Tipps, 0 eigene Tennisprognosen und ${fixtures.length} Spielplan-Einträge.`;
   }
  }catch(e){
   $('status').className='status error';$('status').textContent='Fußball-Abruf nicht möglich: '+e.message+'. Tennis wird bei einem erfolgreichen Fußballabruf separat geladen.';
@@ -681,7 +682,29 @@ async function search(){
  }finally{
   $('diagnostics').textContent=diag.join('\n');b.disabled=false;b.textContent='Jetzt suchen';
   searchRunning=false;
-  if(autoSearchEnabled){$('status').className='status auto';scheduleAutoSearch();updateAutoSearchUi();}
+  if(autoSearchEnabled) $('autoSearchState').textContent='Automatik aktiv · nächste Suche in spätestens 10 Minuten';
+ }
+}
+
+
+function setAutoSearch(enabled){
+ autoSearchEnabled=!!enabled;
+ const toggle=$('autoSearchBtn');
+ const state=$('autoSearchState');
+ if(autoSearchTimer){clearInterval(autoSearchTimer);autoSearchTimer=null;}
+ if(autoSearchEnabled){
+  toggle.textContent='Automatik ausschalten';
+  toggle.classList.add('auto-active');
+  state.textContent='Automatik aktiv · Suche startet jetzt, danach alle 10 Minuten';
+  // Sofortiger erster Suchlauf, danach periodische Abfragen.
+  search();
+  autoSearchTimer=setInterval(()=>{
+   if(!document.hidden && !searchRunning) search();
+  },AUTO_SEARCH_INTERVAL);
+ }else{
+  toggle.textContent='Automatik einschalten';
+  toggle.classList.remove('auto-active');
+  state.textContent='Automatik ausgeschaltet';
  }
 }
 
@@ -690,7 +713,8 @@ $('signInBtn')?.addEventListener('click',signIn);
 $('signUpBtn')?.addEventListener('click',signUp);
 $('signOutBtn')?.addEventListener('click',async()=>{if(supabaseClient){const {error}=await supabaseClient.auth.signOut();if(error)syncMessage(error.message,true);else{cloudUser=null;updateAuthUi();syncMessage('Abgemeldet. Die lokale Kopie bleibt auf diesem Gerät erhalten.')}}});
 $('syncNowBtn')?.addEventListener('click',syncEvaluationCloud);
+$('resetEvaluationBtn')?.addEventListener('click',resetEvaluation);
 initCloudSync().catch(e=>{cloudStatus('Verbindungsfehler');authMessage(e.message||String(e),true)});
-$('searchBtn').addEventListener('click',search);$('autoSearchBtn')?.addEventListener('click',toggleAutoSearch);updateAutoSearchUi();document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')}));
+$('searchBtn').addEventListener('click',search);$('autoSearchBtn').addEventListener('click',()=>setAutoSearch(!autoSearchEnabled));document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active')}));
 function clock(){$('clock').textContent=new Intl.DateTimeFormat('de-AT',{timeZone:TZ,dateStyle:'short',timeStyle:'short'}).format(new Date())}clock();setInterval(clock,30000);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
