@@ -644,10 +644,13 @@ async function search(){
   let r=await fetch(API,{headers:{Accept:'application/json'}});
   if(!r.ok)throw Error('TipsAudit HTTP '+r.status);
   let p=await r.json(),n=norm(p,diag);main=n.main;risk=n.risk;
-  try{goals=await openLigaMarkets(diag);const riskGoals=goals.filter(x=>!(/^(Über|Unter) 2,5 Tore$/.test(x.pick))&&x.prob>=RISK_MIN_PROB&&x.prob<RISK_MAX_PROB).sort((a,b)=>Math.abs(a.prob-55)-Math.abs(b.prob-55));const chosen=[];for(const x of riskGoals){if(chosen.some(y=>key(y)===key(x)))continue;chosen.push(x);if(chosen.length>=RISK_MAX)break;}risk=dedupe([...risk,...chosen]).sort((a,b)=>(b.ev||0)-(a.ev||0)||Math.abs(a.prob-55)-Math.abs(b.prob-55)).slice(0,RISK_MAX)}catch(e){diag.push('OpenLigaDB Tormodell nicht verfügbar: '+e.message)}
+  try{goals=await openLigaMarkets(diag);const riskGoals=goals.filter(x=>x.prob>=RISK_MIN_PROB&&x.prob<RISK_MAX_PROB).sort((a,b)=>Math.abs(a.prob-55)-Math.abs(b.prob-55));const chosen=[];for(const x of riskGoals){if(chosen.some(y=>key(y)===key(x)))continue;chosen.push(x);if(chosen.length>=RISK_MAX)break;}risk=dedupe([...risk,...chosen]).sort((a,b)=>(b.ev||0)-(a.ev||0)||Math.abs(a.prob-55)-Math.abs(b.prob-55)).slice(0,RISK_MAX)}catch(e){diag.push('OpenLigaDB Tormodell nicht verfügbar: '+e.message)}
   const fm=eligible(main);
   const overUnder=goals.filter(x=>/^(Über|Unter) 2,5 Tore$/.test(x.pick)&&x.prob>=50&&x.prob<=80).sort((a,b)=>b.prob-a.prob).slice(0,5);
   const btts=goals.filter(x=>/^Beide Teams treffen – (Ja|Nein)$/.test(x.pick)&&x.prob>=50&&x.prob<=80).sort((a,b)=>b.prob-a.prob).slice(0,5);
+  const marketKey=x=>String(x.pick||'').toLowerCase().replace(/[–—-]/g,'-').replace(/\s+/g,' ').trim();
+  const dedicatedMarketKeys=new Set([...overUnder,...btts].map(x=>key(x)+'|'+marketKey(x)));
+  risk=risk.filter(x=>!dedicatedMarketKeys.has(key(x)+'|'+marketKey(x)));
   render('mainList',fm,'Keine passenden, noch nicht gestarteten Fußballtipps.');
   render('overUnderList',overUnder,'Keine ausreichend belastbaren Über/Unter-2,5-Modellschätzungen für kommende Spiele.');
   render('bttsList',btts,'Keine ausreichend belastbaren BTTS-Modellschätzungen für kommende Spiele.');
@@ -696,7 +699,6 @@ function setAutoSearch(enabled){
   toggle.textContent='Automatik ausschalten';
   toggle.classList.add('auto-active');
   state.textContent='Automatik aktiv · Suche startet jetzt, danach alle 10 Minuten';
-  // Sofortiger erster Suchlauf, danach periodische Abfragen.
   search();
   autoSearchTimer=setInterval(()=>{
    if(!document.hidden && !searchRunning) search();

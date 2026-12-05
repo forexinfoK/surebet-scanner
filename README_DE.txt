@@ -189,17 +189,8 @@ VERSION 1.5.1 – AUSWERTUNG ZURÜCKSETZEN
 - Für die Löschfunktion muss einmalig in Supabase eine DELETE-RLS-Policy für den angemeldeten Benutzer eingerichtet werden. Den SQL-Befehl enthält SUPABASE_ZUSATZ.sql.
 - Ohne Cloud-Anmeldung wird nur der lokale Verlauf dieses Geräts geleert.
 
-\n\nVERSION 1.5.2 – AUTOMATISCHE SUCHE
-- Neuer Schalter „Automatik einschalten“ direkt im oberen Bereich.
-- Beim Einschalten startet sofort ein Suchlauf; danach wird alle 10 Minuten erneut gesucht.
-- Manueller Suchlauf bleibt weiterhin verfügbar.
-- Es werden keine parallelen Suchläufe gestartet.
-- Die Automatik läuft nur solange die Scanner-Seite geöffnet ist. Wird die Seite geschlossen oder neu geladen, muss sie erneut eingeschaltet werden.
-- Im Hintergrund kann ein mobiler Browser bzw. das Betriebssystem Timer verzögern oder pausieren. Am PC bei geöffnetem Browser ist die Funktion am zuverlässigsten.
-- Die automatische Suche benötigt keine Telegram-Einrichtung und keine zusätzlichen Zugangsdaten.
-
-\n\nVERSION 1.5.3 – DOPPELTE O/U-2,5-RISIKOTIPPS VERHINDERT
-- Über/Unter 2,5 Tore wird nicht mehr zusätzlich in die Risiko-Tipps übernommen.
-- Diese Märkte bleiben ausschließlich im eigenen Über/Unter-2,5-Bereich.
-- Andere Risiko-Märkte (z. B. BTTS oder Über/Unter 3,5) können weiterhin als Risiko-Tipp erscheinen, sofern die Risikofilter erfüllt sind.
-- Automatische Suche alle 10 Minuten und übrige Funktionen aus Version 1.5.2 bleiben erhalten.
+\n\nVERSION 1.5.4 – AUTOMATIK UND DOPPELTE MARKTTIPPS
+- Automatische Suche: sofortiger Start, danach alle 10 Minuten, solange die Seite geöffnet ist.
+- Risiko-Tipps werden nach Spiel und identischem Markt mit BTTS- und Über/Unter-2,5-Bereichen abgeglichen.
+- Ein Tipp wie „Fortuna Köln – Hansa Rostock | Beide Teams treffen – Ja“ erscheint nicht gleichzeitig in BTTS und Risiko.
+- Die manuelle Suche und bestehende Supabase-Funktionen bleiben erhalten.

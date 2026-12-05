@@ -44,7 +44,7 @@
 
 [hidden]{display:none!important}
 
-/* v1.5.2 automatische Suche */
+/* v1.5.4 automatische Suche */
 .hero-actions{display:grid;gap:8px;min-width:170px}
 .hero-actions button{width:100%}
 .hero-actions .auto-toggle{background:#26364d;color:#edf2fa;border:1px solid #53647b;border-radius:12px;padding:12px 14px;font-weight:800;white-space:nowrap}
