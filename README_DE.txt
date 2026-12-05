@@ -197,3 +197,9 @@ VERSION 1.5.1 – AUSWERTUNG ZURÜCKSETZEN
 - Die Automatik läuft nur solange die Scanner-Seite geöffnet ist. Wird die Seite geschlossen oder neu geladen, muss sie erneut eingeschaltet werden.
 - Im Hintergrund kann ein mobiler Browser bzw. das Betriebssystem Timer verzögern oder pausieren. Am PC bei geöffnetem Browser ist die Funktion am zuverlässigsten.
 - Die automatische Suche benötigt keine Telegram-Einrichtung und keine zusätzlichen Zugangsdaten.
+
+\n\nVERSION 1.5.3 – DOPPELTE O/U-2,5-RISIKOTIPPS VERHINDERT
+- Über/Unter 2,5 Tore wird nicht mehr zusätzlich in die Risiko-Tipps übernommen.
+- Diese Märkte bleiben ausschließlich im eigenen Über/Unter-2,5-Bereich.
+- Andere Risiko-Märkte (z. B. BTTS oder Über/Unter 3,5) können weiterhin als Risiko-Tipp erscheinen, sofern die Risikofilter erfüllt sind.
+- Automatische Suche alle 10 Minuten und übrige Funktionen aus Version 1.5.2 bleiben erhalten.
