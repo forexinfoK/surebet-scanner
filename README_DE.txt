@@ -194,3 +194,13 @@ VERSION 1.5.1 – AUSWERTUNG ZURÜCKSETZEN
 - Risiko-Tipps werden nach Spiel und identischem Markt mit BTTS- und Über/Unter-2,5-Bereichen abgeglichen.
 - Ein Tipp wie „Fortuna Köln – Hansa Rostock | Beide Teams treffen – Ja“ erscheint nicht gleichzeitig in BTTS und Risiko.
 - Die manuelle Suche und bestehende Supabase-Funktionen bleiben erhalten.
+
+\n\nVERSION 1.5.5 – ANZEIGE NEU GEFUNDENER TIPPS
+- Neue sichtbare Anzeige direkt unter dem Suchstatus.
+- Nach dem ersten Suchlauf wird der aktuelle Tippbestand als Ausgangsbasis gespeichert.
+- Bei späteren Suchläufen werden nur erstmals auftretende Spiel-/Markt-Kombinationen als neu angezeigt.
+- Die Anzeige listet bis zu fünf neue Tipps und nennt die Gesamtanzahl.
+- Bereits bekannte Tipps werden bei weiteren automatischen Suchläufen nicht erneut als neu angezeigt.
+- Der Vergleich wird lokal im Browser gespeichert. PC und Handy führen jeweils ihren eigenen Vergleich.
+- Keine Töne, Push-Nachrichten oder Browser-Berechtigungen nötig; nur eine Anzeige auf der geöffneten Scanner-Seite.
+- Automatische Suche alle 10 Minuten bleibt erhalten.

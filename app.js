@@ -635,6 +635,42 @@ let autoSearchTimer=null;
 let autoSearchEnabled=false;
 const AUTO_SEARCH_INTERVAL=10*60*1000;
 
+
+const NEW_TIPS_STORAGE_KEY='surebet_scanner_seen_tip_keys_v155';
+function tipNoticeKey(x){
+ const date=x.matchDate||dateKey(parseDate(x.kickoff)||new Date());
+ const market=String(x.pick||'').toLowerCase().replace(/[–—-]/g,'-').replace(/\s+/g,' ').trim();
+ return [date,teamKey(x.home),teamKey(x.away),market].join('|');
+}
+function updateNewTipsNotice(allTips){
+ const el=$('newTipsNotice');
+ const unique=new Map();
+ for(const x of allTips){const k=tipNoticeKey(x);if(!unique.has(k))unique.set(k,x);}
+ const current=[...unique.entries()];
+ let previous=[];
+ try{previous=JSON.parse(localStorage.getItem(NEW_TIPS_STORAGE_KEY)||'[]');if(!Array.isArray(previous))previous=[];}catch(e){previous=[];}
+ const known=new Set(previous);
+ if(previous.length===0){
+  localStorage.setItem(NEW_TIPS_STORAGE_KEY,JSON.stringify(current.map(([k])=>k).slice(-3000)));
+  el.className='new-tips-notice';
+  el.textContent=`Erster Suchlauf: ${current.length} aktuelle Tipps gefunden. Neue Tipps werden ab dem nächsten Suchlauf angezeigt.`;
+  return;
+ }
+ const fresh=current.filter(([k])=>!known.has(k)).map(([,x])=>x);
+ current.forEach(([k])=>known.add(k));
+ localStorage.setItem(NEW_TIPS_STORAGE_KEY,JSON.stringify([...known].slice(-3000)));
+ if(fresh.length){
+  el.className='new-tips-notice is-new';
+  const lines=fresh.slice(0,5).map(x=>`${x.home} – ${x.away}: ${x.pick}`);
+  el.innerHTML=`<strong>${fresh.length} neue${fresh.length===1?'r Tipp':' Tipps'} gefunden!</strong>`+
+    lines.map(x=>`<span class="new-tip-line">${esc(x)}</span>`).join('')+
+    (fresh.length>5?`<span class="new-tip-line">und ${fresh.length-5} weitere …</span>`:'');
+ }else{
+  el.className='new-tips-notice';
+  el.textContent='Keine neuen Tipps seit dem letzten Suchlauf.';
+ }
+}
+
 async function search(){
  if(searchRunning) return;
  searchRunning=true;
@@ -668,6 +704,7 @@ async function search(){
     const combined=[...own,...publicTips].sort((a,b)=>b.prob-a.prob).slice(0,5);
     tennis=combined;
     recordEvaluationTips({'Fußball 1X2':fm,'Über/Unter 2,5 Tore':overUnder,'Beide Teams treffen':btts,'Risiko':risk,'Tennis':tennis});
+    updateNewTipsNotice([...fm,...overUnder,...btts,...risk,...tennis]);
     render('tennisList',tennis,'Keine belastbaren Tennisprognosen mit mindestens 60 % Modellwahrscheinlichkeit. Es werden keine Tipps künstlich erzeugt.');
     $('tennisCount').textContent=tennis.length;
     diag.push(`Tennis-Tipps gesamt: ${tennis.length}/5 (eigenes Modell=${own.length}, TIPERO öffentlich=${publicTips.length})`);
@@ -676,6 +713,7 @@ async function search(){
     render('tennisList',[],'Eigenes Tennis-Modell derzeit nicht verfügbar. Bitte Diagnose prüfen.');
     $('tennisCount').textContent='0';
     recordEvaluationTips({'Fußball 1X2':fm,'Über/Unter 2,5 Tore':overUnder,'Beide Teams treffen':btts,'Risiko':risk});
+    updateNewTipsNotice([...fm,...overUnder,...btts,...risk]);
     diag.push('Tennis-Modell Fehler: '+e.message);
     $('status').textContent=`Suchlauf abgeschlossen: ${fm.length} 1X2-Tipps, ${overUnder.length} Über/Unter-Tipps, ${btts.length} BTTS-Tipps, ${risk.length} Risiko-Tipps, 0 eigene Tennisprognosen und ${fixtures.length} Spielplan-Einträge.`;
   }
